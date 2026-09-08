@@ -6,6 +6,10 @@
 
 from app.infra.harness.runner import EvalRunner, EvalResult, run_evaluation  # 导出评测运行器
 
+from app.infra.harness.job_store import EvalJob, EvalJobStore  # 导出任务模型
+
+from app.infra.harness.suite_loader import load_context_cases, load_suite_cases  # 导出套件加载
+
 from app.infra.harness.baseline import BaselineStore  # 导出回归基线存储
 
 from app.infra.harness.grounding import GroundingChecker  # 导出 grounding 检查器
@@ -22,6 +26,10 @@ __all__ = [
 
     "BaselineStore",
 
+    "EvalJob",
+
+    "EvalJobStore",
+
     "EvalReporter",
 
     "EvalResult",
@@ -31,6 +39,10 @@ __all__ = [
     "GroundingChecker",
 
     "LLMJudge",
+
+    "load_context_cases",
+
+    "load_suite_cases",
 
     "run_evaluation",
 

@@ -1,0 +1,20 @@
+cases:
+  - id: travel_gear_backpack_search
+    context: advisory
+    tags: [industry, smoke]
+    severity: major
+    query: "推荐一款轻量防水的旅行背包，适合户外徒步"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "背包"
+
+  - id: travel_gear_durable_gear
+    context: advisory
+    tags: [industry]
+    severity: major
+    query: "我要耐摔的旅行装备，不要塑料材质"
+    expectations:
+      must_call_tool: product_search
+      must_not_contain:
+        - "塑料"

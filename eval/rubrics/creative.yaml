@@ -1,0 +1,10 @@
+context: creative
+default_rubric: 评估生成文案是否符合品牌调性且通过合规检查
+weights:
+  answer_length: 0.40
+  query_overlap: 0.20
+  tool_success: 0.40
+mock_hints:
+  - variants
+  - mode
+  - violations

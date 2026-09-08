@@ -1,0 +1,10 @@
+context: knowledge
+default_rubric: 评估知识资产向量化与审核状态
+weights:
+  answer_length: 0.30
+  query_overlap: 0.20
+  tool_success: 0.50
+mock_hints:
+  - vector
+  - review
+  - asset

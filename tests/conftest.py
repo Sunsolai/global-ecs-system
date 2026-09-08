@@ -52,6 +52,10 @@ def pytest_configure(config) -> None:
 
     os.environ["GLOBEX_EVAL_BASELINE_AUTO_SAVE"] = "false"
 
+    os.environ["GLOBEX_EVAL_JOB_ASYNC"] = "false"
+
+    os.environ["GLOBEX_EVAL_GATE_ENABLED"] = "false"
+
     os.environ["GLOBEX_DB_AUTO_MIGRATE"] = "true"
 
 
@@ -94,9 +98,11 @@ async def container():
 
     """异步依赖容器，用例结束后释放连接池."""
 
-    from app.composition import create_container
+    from app.composition import create_container, set_container
 
     c = await create_container()
+
+    set_container(c)
 
     try:
 

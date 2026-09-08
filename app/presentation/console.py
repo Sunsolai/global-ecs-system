@@ -14,6 +14,10 @@ from app.composition import Container, get_container  # 导入依赖容器
 
 from app.config import settings  # 导入全局配置
 
+from app.infra.harness.baseline import BaselineStore  # 导入基线存储
+
+from app.infra.harness.reporter import EvalReporter  # 导入报告器
+
 from app.infra.llm.context_bridge import parse_llm_usage_ratio  # 导入 mock/live 比例解析
 
 
@@ -82,6 +86,44 @@ async def overview(container: Container = Depends(get_container)):
 
     cost = metrics.get("cost", {})  # 成本快照
 
+    latest_report = EvalReporter().load_latest()  # 最新评测报告
+
+    eval_summary: dict | None = None
+
+    if latest_report is not None:
+
+        regression = BaselineStore().compare(latest_report)
+
+        eval_summary = {
+
+            "suite_mode": latest_report.get("suite_mode", settings.eval_suite),
+
+            "latest_run_id": latest_report.get("run_id"),
+
+            "pass_rate": latest_report.get("pass_rate"),
+
+            "total": latest_report.get("total"),
+
+            "passed": latest_report.get("passed"),
+
+            "failed": latest_report.get("failed"),
+
+            "duration_ms": latest_report.get("duration_ms"),
+
+            "by_context": latest_report.get("by_context"),
+
+            "regression": regression,
+
+            "metrics": {
+
+                "runs_total": metrics.get("eval.runs.total", 0),
+
+                "cases_total": metrics.get("eval.cases.total", 0),
+
+            },
+
+        }
+
     return {
 
         "agents": container.agent_registry.snapshot(),
@@ -106,6 +148,8 @@ async def overview(container: Container = Depends(get_container)):
 
             "eval_judge_mode": settings.resolved_eval_judge_mode(),
 
+            "eval_suite": settings.eval_suite,
+
             "industry_id": settings.industry_id,
 
         },
@@ -123,6 +167,8 @@ async def overview(container: Container = Depends(get_container)):
         "llm_usage_ratio": llm_ratio,
 
         "contexts": CONTEXT_META,
+
+        "eval_summary": eval_summary,
 
     }
 

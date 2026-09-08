@@ -26,11 +26,13 @@ async def test_eval_all_cases_pass(container, project_root) -> None:
 
         compare_baseline=False,
 
+        suite=False,
+
     )
 
-    assert report["total"] == 5
+    assert report["total"] == 7
 
-    assert report["passed"] == 5
+    assert report["passed"] == 7
 
     assert report["pass_rate"] == 100.0
 
@@ -59,6 +61,8 @@ async def test_eval_budget_material_filter(container, project_root) -> None:
         save_report=False,
 
         compare_baseline=False,
+
+        suite=False,
 
     )
 

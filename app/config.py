@@ -196,6 +196,24 @@ class Settings(BaseSettings):
 
     eval_regression_warn_pct: float = 0.0  # 通过率下降超过该值视为回归（百分点）
 
+    eval_suite: str = "full"  # 套件模式：smoke | full | industry
+
+    eval_parallelism: int = 1  # 契约用例并发度（advisory 仍串行）
+
+    eval_job_async: bool = True  # 长跑套件是否异步 Job 执行
+
+    eval_job_dir: Path = Path("./data/eval_jobs")  # EvalJob 持久化目录
+
+    eval_gate_enabled: bool = True  # 微调完成后是否跑 Harness 门禁
+
+    eval_gate_min_pass_rate: float = 95.0  # 门禁最低通过率（百分点）
+
+    eval_gate_suite: str = "smoke"  # 门禁使用的套件模式
+
+    eval_bulk_enabled: bool = False  # 是否并入 eval/bulk/*.jsonl 批量用例
+
+    eval_bulk_max_cases: int = 1000  # 批量用例上限
+
 
 
     # 解析实际 LLM 运行模式
@@ -281,6 +299,8 @@ class Settings(BaseSettings):
         (self.eval_baseline_dir / "runs").mkdir(exist_ok=True)  # 创建基线 run 历史目录
 
         self.eval_report_dir.mkdir(parents=True, exist_ok=True)  # 创建评测报告目录
+
+        self.eval_job_dir.mkdir(parents=True, exist_ok=True)  # 创建评测任务目录
 
 
 

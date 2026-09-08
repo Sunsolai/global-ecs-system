@@ -122,15 +122,11 @@ class MockLoRATrainer:
 
         }
 
-        ab_compare = {  # 模拟 A/B 对比
+        ab_compare = {  # 占位，Harness 门禁会覆盖为真实指标
 
-            "base_model_score": 72.5,
+            "gate_passed": None,
 
-            "finetuned_score": 81.3,
-
-            "delta": 8.8,
-
-            "winner": "finetuned",
+            "pending_harness_gate": True,
 
         }
 

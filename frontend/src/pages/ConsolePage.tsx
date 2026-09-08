@@ -1,6 +1,7 @@
 // 十项目统一控制台（P3 增强：健康度 / mock-live 比例 / 成本）
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useI18n } from '../contexts/I18nContext'
@@ -22,11 +23,19 @@ interface Overview {
     asr_mode: string
     ffmpeg_mode: string
     embedding_mode: string
+    eval_suite?: string
   }
   health?: { status: string; database: string; event_bus: string }
   llm_usage_ratio?: Record<string, { mock: number; live: number; live_pct: number }>
   cost?: { total_cost_usd?: number }
   cost_by_tenant?: Record<string, number>
+  eval_summary?: {
+    pass_rate?: number
+    total?: number
+    passed?: number
+    suite_mode?: string
+    regression?: { regressed?: boolean; delta_pass_rate?: number | null }
+  }
 }
 
 const CONTEXT_LABELS: Record<string, string> = {
@@ -120,6 +129,21 @@ export function ConsolePage() {
             </ul>
           </section>
         )}
+        <section className="console-card">
+          <h2>{t('nav.eval')}</h2>
+          {overview.eval_summary ? (
+            <>
+              <p className="console-stat">{overview.eval_summary.pass_rate?.toFixed(1) ?? '-'}%</p>
+              <p className="console-meta">
+                {overview.eval_summary.passed}/{overview.eval_summary.total} · {overview.eval_summary.suite_mode}
+                {overview.eval_summary.regression?.regressed ? ' · regressed' : ''}
+              </p>
+            </>
+          ) : (
+            <p className="console-meta">{t('eval.no_jobs')}</p>
+          )}
+          <Link to="/console/eval" className="eval-link-card">{t('console.eval_link')}</Link>
+        </section>
       </div>
     </div>
   )

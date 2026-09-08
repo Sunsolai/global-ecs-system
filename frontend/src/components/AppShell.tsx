@@ -13,6 +13,7 @@ export function AppShell() {
   const nav = [
     { to: '/chat', label: t('nav.chat') },
     { to: '/console', label: t('nav.console') },
+    { to: '/console/eval', label: t('nav.eval') },
     { to: '/orders', label: t('nav.orders') },
     { to: '/cart', label: t('nav.cart') },
   ]

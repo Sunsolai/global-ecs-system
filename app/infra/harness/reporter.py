@@ -92,3 +92,57 @@ class EvalReporter:
 
         return json.loads(path.read_text(encoding="utf-8"))  # 解析 JSON
 
+
+
+    def list_runs(self, *, limit: int = 20) -> list[dict[str, Any]]:
+
+        """按时间倒序列出历史报告摘要（不含 latest.json）."""
+
+        self.ensure_dirs()
+
+        paths = sorted(
+
+            (p for p in self.report_dir.glob("*.json") if p.name != "latest.json"),
+
+            key=lambda item: item.stat().st_mtime,
+
+            reverse=True,
+
+        )
+
+        summaries: list[dict[str, Any]] = []
+
+        for path in paths[:limit]:
+
+            try:
+
+                report = json.loads(path.read_text(encoding="utf-8"))
+
+            except json.JSONDecodeError:
+
+                continue
+
+            summaries.append(
+
+                {
+
+                    "run_id": report.get("run_id"),
+
+                    "timestamp": report.get("timestamp"),
+
+                    "suite_mode": report.get("suite_mode"),
+
+                    "total": report.get("total"),
+
+                    "passed": report.get("passed"),
+
+                    "pass_rate": report.get("pass_rate"),
+
+                    "duration_ms": report.get("duration_ms"),
+
+                }
+
+            )
+
+        return summaries
+

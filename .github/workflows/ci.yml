@@ -32,7 +32,19 @@ jobs:
           GLOBEX_FFMPEG_MODE: mock
           GLOBEX_AUTH_MODE: dev
           GLOBEX_EVAL_BASELINE_AUTO_SAVE: "false"
+          GLOBEX_EVAL_JOB_ASYNC: "false"
+          GLOBEX_EVAL_GATE_ENABLED: "false"
         run: pytest -v --tb=short
+
+      - name: Advisory smoke gate
+        env:
+          PYTHONIOENCODING: utf-8
+          GLOBEX_LLM_MODE: mock
+          GLOBEX_AUTH_MODE: dev
+          GLOBEX_EVAL_BASELINE_AUTO_SAVE: "false"
+          GLOBEX_EVAL_JOB_ASYNC: "false"
+          GLOBEX_EVAL_GATE_ENABLED: "false"
+        run: python main.py eval --advisory-only
 
   frontend:
     runs-on: ubuntu-latest

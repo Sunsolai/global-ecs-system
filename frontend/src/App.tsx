@@ -9,6 +9,7 @@ import { I18nProvider } from './contexts/I18nContext'
 import { CartPage } from './pages/CartPage'
 import { ChatPage } from './pages/ChatPage'
 import { ConsolePage } from './pages/ConsolePage'
+import { EvalPage } from './pages/EvalPage'
 import { LoginPage } from './pages/LoginPage'
 import { OrdersPage } from './pages/OrdersPage'
 
@@ -25,6 +26,7 @@ export default function App() {
                   <Route index element={<Navigate to="/chat" replace />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="console" element={<ConsolePage />} />
+                  <Route path="console/eval" element={<EvalPage />} />
                   <Route path="orders" element={<OrdersPage />} />
                   <Route path="cart" element={<CartPage />} />
                 </Route>

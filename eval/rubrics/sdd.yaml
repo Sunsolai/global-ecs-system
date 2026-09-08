@@ -1,0 +1,10 @@
+context: sdd
+default_rubric: 评估 SDD 流水线阶段结果是否完整
+weights:
+  answer_length: 0.20
+  query_overlap: 0.20
+  tool_success: 0.60
+mock_hints:
+  - stage
+  - run_id
+  - status

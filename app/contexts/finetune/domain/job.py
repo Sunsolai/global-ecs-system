@@ -36,6 +36,8 @@ class JobStatus(str, Enum):
 
     COMPLETED = "completed"  # 已完成
 
+    BLOCKED = "blocked"  # Harness 门禁阻断
+
     FAILED = "failed"  # 失败
 
 
@@ -115,3 +117,15 @@ class FinetuneJob:
         self.ab_compare = ab_compare  # 绑定 A/B 对比
 
         self.completed_at = datetime.now(timezone.utc).isoformat()  # 记录完成时间
+
+
+
+    def mark_blocked(self, ab_compare: dict | None = None) -> None:
+
+        self.status = JobStatus.BLOCKED  # Harness 门禁未通过
+
+        if ab_compare is not None:
+
+            self.ab_compare = ab_compare
+
+        self.completed_at = datetime.now(timezone.utc).isoformat()

@@ -1,0 +1,40 @@
+cases:
+  - id: dataplatform_synthesize
+    context: dataplatform
+    tags: [smoke]
+    severity: blocker
+    path: /dataplatform/synthesize
+    json:
+      count: 20
+      record_type: dialogue
+    expectations:
+      status_code: 200
+      json:
+        must_have: [generated, layer, record_type]
+        min:
+          generated: 1
+
+  - id: dataplatform_health
+    context: dataplatform
+    tags: [smoke]
+    severity: blocker
+    method: GET
+    path: /dataplatform/health
+    expectations:
+      status_code: 200
+      json:
+        must_have: [status]
+        equals:
+          status: ok
+
+  - id: dataplatform_pipeline
+    context: dataplatform
+    tags: [regression]
+    severity: major
+    method: POST
+    path: /dataplatform/pipeline/run
+    json: {}
+    expectations:
+      status_code: 200
+      json:
+        must_have: [status]

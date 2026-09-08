@@ -18,6 +18,8 @@ from typing import Any  # 导入类型注解
 
 from app.config import settings  # 导入全局配置
 
+from app.infra.harness.rubric_registry import get_rubric_registry  # 导入 rubric 注册表
+
 from app.infra.llm.client import LLMClient  # 导入 LLM 客户端
 
 
@@ -72,59 +74,75 @@ class LLMJudge:
 
         rubric: str = "",
 
+        context: str = "advisory",
+
     ) -> JudgeScore:
 
         if not settings.eval_judge_enabled:  # 未启用裁判时直接通过
 
             return JudgeScore(score=5.0, passed=True, reason="裁判已关闭", mode="disabled")
 
-
+        resolved = get_rubric_registry().resolve(context, {"judge_rubric": rubric} if rubric else None)
+        rubric_text = resolved["rubric"]
 
         if self.mode == "mock":  # mock 模式走确定性启发式
 
-            return self._mock_score(query=query, answer=answer, tool_trace=tool_trace)
+            return self._mock_score(
+                query=query,
+                answer=answer,
+                tool_trace=tool_trace,
+                context=context,
+                weights=resolved["weights"],
+                mock_hints=resolved["mock_hints"],
+            )
 
-
-
-        return await self._live_score(query=query, answer=answer, tool_trace=tool_trace, rubric=rubric)  # live 模式调 LLM
+        return await self._live_score(
+            query=query,
+            answer=answer,
+            tool_trace=tool_trace,
+            rubric=rubric_text,
+        )  # live 模式调 LLM
 
 
 
     # mock 裁判：基于回答长度与 query 关键词重叠的确定性打分
 
-    def _mock_score(self, *, query: str, answer: str, tool_trace: list[dict[str, Any]]) -> JudgeScore:
+    def _mock_score(
+        self,
+        *,
+        query: str,
+        answer: str,
+        tool_trace: list[dict[str, Any]],
+        context: str = "advisory",
+        weights: dict[str, float] | None = None,
+        mock_hints: list[str] | None = None,
+    ) -> JudgeScore:
+        weights = weights or {"answer_length": 0.3, "query_overlap": 0.5, "tool_success": 0.2}
+        text = answer.strip()
+        score = 3.0
 
-        score = 4.0  # 基础分
+        if len(text) >= 10:
+            score += 2.0 * weights.get("answer_length", 0.3)
 
-        text = answer.strip()  # 去空白
+        tokens = [t for t in re.findall(r"[\u4e00-\u9fff]{2,}", query) if len(t) >= 2]
+        if any(tok in text for tok in tokens):
+            score += 2.0 * weights.get("query_overlap", 0.5)
 
+        if any(t.get("status") == "ok" for t in tool_trace):
+            score += 2.0 * weights.get("tool_success", 0.2)
 
+        for hint in mock_hints or []:
+            if hint.lower() in text.lower():
+                score += 0.2
 
-        if len(text) >= 10:  # 回答非空且有实质内容
-
-            score += 0.5
-
-
-
-        tokens = [t for t in re.findall(r"[\u4e00-\u9fff]{2,}", query) if len(t) >= 2]  # 提取 query 中文词块
-
-        if any(tok in text for tok in tokens):  # query 关键词命中回答
-
-            score += 0.5
-
-
-
-        if any(t.get("status") == "ok" for t in tool_trace):  # 有成功工具调用
-
-            score = min(5.0, score + 0.2)
-
-
-
-        score = min(5.0, score)  # 封顶 5 分
-
-        passed = score >= settings.eval_judge_min_score  # 与阈值比较
-
-        return JudgeScore(score=round(score, 2), passed=passed, reason="mock 启发式评分", mode="mock")
+        score = min(5.0, score)
+        passed = score >= settings.eval_judge_min_score
+        return JudgeScore(
+            score=round(score, 2),
+            passed=passed,
+            reason=f"mock rubric({context})",
+            mode="mock",
+        )
 
 
 

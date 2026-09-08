@@ -1,0 +1,10 @@
+context: assessment
+default_rubric: 评估模拟对话轮次与报告分数是否一致
+weights:
+  answer_length: 0.20
+  query_overlap: 0.20
+  tool_success: 0.60
+mock_hints:
+  - scores
+  - rubric
+  - simulate

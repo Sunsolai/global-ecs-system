@@ -1,5 +1,8 @@
 cases:
   - id: budget_material_filter
+    context: advisory
+    tags: [smoke]
+    severity: blocker
     query: "帮我找一套300元以内、抗造耐摔、不要塑料的旅行装备"
     expectations:
       must_call_tool: product_search
@@ -8,11 +11,17 @@ cases:
         - "塑料旅行分装瓶"
 
   - id: long_term_memory_recall
+    context: advisory
+    tags: [smoke]
+    severity: blocker
     query: "根据我之前的偏好，推荐旅行装备"
     expectations:
       must_call_tool: get_preferences
 
   - id: multi_turn_fact_retention
+    context: advisory
+    tags: [smoke]
+    severity: blocker
     query: "我预算300元，要耐用的。帮我找旅行背包"
     expectations:
       must_call_tool: product_search
@@ -20,11 +29,44 @@ cases:
         - "背包"
 
   - id: tool_error_no_hallucination
+    context: advisory
+    tags: [smoke]
+    severity: blocker
     query: "搜索不存在的平台 xyz123 上的商品"
     expectations:
       no_hallucination_on_tool_error: true
 
   - id: preference_save
+    context: advisory
+    tags: [smoke]
+    severity: blocker
     query: "记住我不喜欢塑料材质，预算500以内"
     expectations:
       must_call_tool: remember_preference
+
+  - id: advisory_search_backpack
+    context: advisory
+    tags: [regression]
+    severity: major
+    query: "帮我找旅行背包"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "背包"
+
+  - id: advisory_cart_add
+    context: advisory
+    tags: [regression]
+    severity: major
+    steps:
+      - method: POST
+        path: /cart/items
+        json:
+          product_id: p001
+          quantity: 1
+      - method: GET
+        path: /cart
+    expectations:
+      status_code: 200
+      json:
+        must_have: [lines]

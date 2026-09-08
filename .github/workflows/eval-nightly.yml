@@ -1,0 +1,45 @@
+name: Eval Nightly
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+jobs:
+  eval-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run full eval suite
+        env:
+          PYTHONIOENCODING: utf-8
+          GLOBEX_LLM_MODE: mock
+          GLOBEX_EMBEDDING_MODE: mock
+          GLOBEX_ASR_MODE: mock
+          GLOBEX_FFMPEG_MODE: mock
+          GLOBEX_AUTH_MODE: dev
+          GLOBEX_EVAL_BASELINE_AUTO_SAVE: "false"
+          GLOBEX_EVAL_JOB_ASYNC: "false"
+          GLOBEX_EVAL_GATE_ENABLED: "false"
+          GLOBEX_EVAL_SUITE: full
+          GLOBEX_EVAL_PARALLELISM: "4"
+        run: python main.py eval --suite full
+
+      - name: Upload eval report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: data/eval_reports/
+          if-no-files-found: warn

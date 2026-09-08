@@ -579,6 +579,141 @@ body {
 }
 
 /* Responsive */
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.eval-page .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1rem 1.5rem 0;
+}
+
+.eval-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+}
+
+.eval-stat-card .eval-delta {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.eval-delta--down {
+  color: var(--error);
+}
+
+.eval-delta--up {
+  color: var(--success);
+}
+
+.eval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.eval-action-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.eval-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.eval-action-btn--secondary {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.eval-link-back,
+.eval-link-card {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.eval-link-card {
+  display: inline-block;
+  margin-top: 0.75rem;
+}
+
+.eval-banner {
+  margin: 0 1.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.eval-banner--error {
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--error);
+}
+
+.eval-banner--ok {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--success);
+}
+
+.eval-context-section {
+  margin: 0 1.5rem 1rem;
+}
+
+.eval-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.eval-bar-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 56px;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.eval-bar-track {
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.eval-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+}
+
+.eval-table-section {
+  padding: 0 0 1.5rem;
+}
+
+.eval-table-section h2 {
+  padding: 0 1.5rem;
+  font-size: 1rem;
+}
+
+.eval-row--fail td {
+  color: var(--error);
+}
+
 @media (max-width: 768px) {
   .app-layout {
     flex-direction: column;
@@ -788,7 +923,8 @@ body {
 
 .console-page,
 .orders-page,
-.cart-page {
+.cart-page,
+.eval-page {
   padding-bottom: 2rem;
 }
 

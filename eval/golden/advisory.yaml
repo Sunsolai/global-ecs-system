@@ -1,0 +1,15 @@
+cases:
+  - id: golden_advisory_backpack
+    context: advisory
+    tags: [golden]
+    query: "帮我找旅行背包"
+    expectations:
+      must_call_tool: product_search
+      must_contain: ["背包"]
+
+  - id: golden_advisory_preference
+    context: advisory
+    tags: [golden]
+    query: "记住我不喜欢塑料"
+    expectations:
+      must_call_tool: remember_preference

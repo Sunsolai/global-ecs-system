@@ -1,0 +1,48 @@
+cases:
+  - id: finetune_dataset_job
+    context: finetune
+    tags: [smoke]
+    severity: blocker
+    steps:
+      - method: POST
+        path: /finetune/datasets
+        json:
+          name: harness_eval_ds
+          format: sft
+        extract:
+          dataset_id: dataset_id
+      - method: POST
+        path: /finetune/jobs
+        json:
+          dataset_id: "{dataset_id}"
+          base_model: qwen2.5-7b
+          lora_rank: 8
+    expectations:
+      status_code: 200
+      json:
+        must_have: [job_id, status, ab_compare]
+
+  - id: finetune_job_detail
+    context: finetune
+    tags: [regression]
+    severity: major
+    steps:
+      - method: POST
+        path: /finetune/datasets
+        json:
+          name: harness_job_detail
+          format: sft
+        extract:
+          dataset_id: dataset_id
+      - method: POST
+        path: /finetune/jobs
+        json:
+          dataset_id: "{dataset_id}"
+        extract:
+          job_id: job_id
+      - method: GET
+        path: /finetune/jobs/{job_id}
+    expectations:
+      status_code: 200
+      json:
+        must_have: [job_id, status, metrics]

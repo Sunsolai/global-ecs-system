@@ -1,0 +1,34 @@
+cases:
+  - id: knowledge_vectorize_flow
+    context: knowledge
+    tags: [smoke]
+    severity: blocker
+    steps:
+      - method: POST
+        path: /knowledge/assets
+        json:
+          title: harness_eval_doc
+          modality: text
+          content_uri: mock://eval/knowledge.md
+        extract:
+          asset_id: id
+      - method: POST
+        path: /knowledge/assets/{asset_id}/approve
+      - method: POST
+        path: /knowledge/assets/{asset_id}/vectorize
+    expectations:
+      status_code: 200
+      json:
+        must_have: [vector_id, review_status]
+
+  - id: knowledge_list_assets
+    context: knowledge
+    tags: [regression]
+    severity: major
+    method: GET
+    path: /knowledge/assets
+    expectations:
+      status_code: 200
+      json:
+        must_contain_text:
+          - "["

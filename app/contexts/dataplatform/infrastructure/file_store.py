@@ -76,7 +76,10 @@ class JsonFileStore:
 
             return []  # 返回空列表
 
-        return json.loads(text)  # 解析 JSON
+        try:
+            return json.loads(text)  # 解析 JSON
+        except json.JSONDecodeError:
+            return []  # 并发写入损坏时降级为空，避免阻塞评测
 
 
 

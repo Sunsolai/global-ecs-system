@@ -1,0 +1,10 @@
+context: advisory
+default_rubric: 评估 Agent 是否准确理解用户咨询、正确调用工具并给出有依据的回答
+weights:
+  answer_length: 0.25
+  query_overlap: 0.45
+  tool_success: 0.30
+mock_hints:
+  - 推荐
+  - 检索
+  - 偏好

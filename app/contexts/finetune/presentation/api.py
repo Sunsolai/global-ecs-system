@@ -1,28 +1,18 @@
 """模型微调上下文 - 表现层路由."""
 
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
-
-
-
-from fastapi import APIRouter, HTTPException  # 导入路由与异常
-
-from pydantic import BaseModel, Field  # 导入请求模型
-
-
-
-from app.contexts.finetune.application.usecases import BuildDatasetUseCase, GetJobUseCase, SubmitJobUseCase  # 导入用例
-
-from app.contexts.finetune.infrastructure.mock_trainer import (  # 导入基础设施
-
+from app.composition import Container, get_container
+from app.config import settings
+from app.contexts.finetune.application.usecases import BuildDatasetUseCase, GetJobUseCase, SubmitJobUseCase
+from app.contexts.finetune.infrastructure.mock_trainer import (
     JsonDatasetRepository,
-
     JsonJobRepository,
-
     MockDatasetBuilder,
-
     MockLoRATrainer,
-
 )
+from app.infra.harness.eval_gate import apply_finetune_eval_gate, rerun_finetune_eval_gate
 
 
 
@@ -101,37 +91,26 @@ async def build_dataset(req: BuildDatasetRequest):
 # 提交 LoRA 微调任务
 
 @router.post("/jobs")
-
-async def submit_job(req: SubmitJobRequest):
-
-    usecase = SubmitJobUseCase(_job_repo, _dataset_repo, _trainer)  # 构造用例
-
+async def submit_job(req: SubmitJobRequest, container: Container = Depends(get_container)):
+    usecase = SubmitJobUseCase(_job_repo, _dataset_repo, _trainer)
     try:
-
-        job = await usecase.execute(  # 执行提交
-
+        job = await usecase.execute(
             dataset_id=req.dataset_id,
-
             base_model=req.base_model,
-
             lora_rank=req.lora_rank,
-
         )
-
     except ValueError as exc:
-
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    return {  # 返回任务摘要
+    if settings.eval_gate_enabled:
+        job = await apply_finetune_eval_gate(container, job)
+        await _job_repo.save_job(job)
 
+    return {
         "job_id": job.id,
-
         "status": job.status.value,
-
         "metrics": job.metrics,
-
         "ab_compare": job.ab_compare,
-
     }
 
 
@@ -174,4 +153,21 @@ async def get_job(job_id: str):
 
         "completed_at": job.completed_at,
 
+    }
+
+
+@router.post("/jobs/{job_id}/eval-gate")
+async def rerun_eval_gate(job_id: str, container: Container = Depends(get_container)):
+    usecase = GetJobUseCase(_job_repo)
+    try:
+        job = await usecase.execute(job_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    job = await rerun_finetune_eval_gate(container, job)
+    await _job_repo.save_job(job)
+    return {
+        "job_id": job.id,
+        "status": job.status.value,
+        "ab_compare": job.ab_compare,
     }

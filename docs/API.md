@@ -165,7 +165,17 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 | POST | `/eval/run` | 批量运行 eval/cases.yaml |
 | GET | `/eval/reports/latest` | 最近评测报告 |
 
-CLI 等价：`python main.py eval`
+CLI 等价：
+
+- `python main.py eval` — 全套件（advisory 5 + 7 上下文，共 14 条）
+- `python main.py eval --advisory-only` — 仅 advisory 5 条
+- `POST /eval/run` / `POST /eval/run/suite` — 全套件 API
+- `POST /eval/run/advisory` — 仅 advisory API
+
+用例文件：
+
+- `eval/cases.yaml` — advisory 商品咨询
+- `eval/contexts/*.yaml` — 其余 7 个上下文（creative / assessment / sdd / videoclip / dataplatform / knowledge / finetune）
 
 ---
 

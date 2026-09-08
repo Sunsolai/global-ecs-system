@@ -4,7 +4,11 @@
 
 
 
-import uuid  # 导入 UUID 生成模块
+import time  # 导入计时
+
+import uuid  # 导入 UUID 生成
+
+import asyncio  # 导入异步并发
 
 from dataclasses import dataclass, field  # 导入数据类及字段工厂
 
@@ -32,11 +36,21 @@ from app.infra.context import RequestContext  # 导入请求上下文
 
 from app.infra.harness.baseline import BaselineStore  # 导入基线存储
 
+from app.infra.harness.context_runner import ContextCaseRunner  # 导入多上下文执行器
+
 from app.infra.harness.grounding import GroundingChecker  # 导入 grounding 检查器
 
 from app.infra.harness.judge import LLMJudge  # 导入 LLM 裁判
 
+from app.infra.harness.rubric_registry import get_rubric_registry  # 导入 rubric 注册表
+
 from app.infra.harness.reporter import EvalReporter  # 导入报告器
+
+from app.infra.harness.response_checks import check_response_expectations  # 导入响应断言
+
+from app.infra.harness.schema import validate_cases  # 导入用例校验
+
+from app.infra.harness.suite_loader import load_suite_cases  # 导入套件加载
 
 
 
@@ -51,6 +65,12 @@ class EvalResult:
     case_id: str  # 用例 ID
 
     passed: bool  # 是否通过
+
+    context: str = "advisory"  # 所属限界上下文
+
+    tags: list[str] = field(default_factory=lambda: ["smoke"])  # 用例标签
+
+    severity: str = "blocker"  # 严重级别
 
     checks: dict[str, bool] = field(default_factory=dict)  # 各项检查项结果
 
@@ -84,6 +104,10 @@ class EvalRunner:
 
         *,
 
+        cases: list[dict[str, Any]] | None = None,
+
+        suite_mode: str | None = None,
+
         judge: LLMJudge | None = None,
 
         grounding: GroundingChecker | None = None,
@@ -92,13 +116,25 @@ class EvalRunner:
 
         reporter: EvalReporter | None = None,
 
+        context_runner: ContextCaseRunner | None = None,
+
     ) -> None:
 
         self.container = container  # 保存依赖容器
 
         self.cases_path = cases_path  # 用例文件路径
 
-        self.cases = yaml.safe_load(cases_path.read_text(encoding="utf-8")).get("cases", [])  # 加载 YAML 用例列表
+        self.suite_mode = suite_mode or settings.eval_suite  # 本次套件模式
+
+        if cases is not None:
+
+            self.cases = cases  # 外部注入用例列表（全套件）
+
+        else:
+
+            raw = yaml.safe_load(cases_path.read_text(encoding="utf-8")).get("cases", [])
+
+            self.cases = validate_cases(raw, source=str(cases_path))
 
         self.judge = judge or LLMJudge(container.llm)  # LLM 裁判
 
@@ -107,6 +143,8 @@ class EvalRunner:
         self.baseline = baseline or BaselineStore()  # 基线存储
 
         self.reporter = reporter or EvalReporter()  # 报告器
+
+        self.context_runner = context_runner or ContextCaseRunner(container)  # 多上下文执行器
 
 
 
@@ -124,11 +162,15 @@ class EvalRunner:
 
         compare_baseline: bool = True,
 
+        parallelism: int | None = None,
+
     ) -> dict[str, Any]:
+
+        started = time.monotonic()
 
         selected = self._select_cases(case_ids)  # 筛选用例
 
-        results = [await self._run_case(c) for c in selected]  # 逐条执行
+        results = await self._run_cases(selected, parallelism)  # 执行用例
 
         passed = sum(1 for r in results if r.passed)  # 统计通过数
 
@@ -146,6 +188,8 @@ class EvalRunner:
 
             "cases_path": str(self.cases_path),
 
+            "suite_mode": self.suite_mode,
+
             "llm_mode": self.container.llm.mode,
 
             "judge_mode": self.judge.mode,
@@ -159,6 +203,8 @@ class EvalRunner:
             "pass_rate": round(passed / total * 100, 1) if total else 0.0,
 
             "results": [self._result_to_dict(r) for r in results],
+
+            "by_context": self._summarize_by_context(results),
 
         }
 
@@ -178,7 +224,27 @@ class EvalRunner:
 
         if settings.eval_baseline_auto_save and self.baseline.load_baseline() is None and passed == total and total > 0:
 
-            report["baseline_initialized"] = self.baseline.save_baseline(report)  # 首次全通过自动固化基线
+            report["baseline_initialized"] = self.baseline.save_all_baselines(report)  # 首次全通过固化分层基线
+
+
+
+        elapsed = time.monotonic() - started
+
+        report["duration_ms"] = round(elapsed * 1000, 2)
+
+        self.container.metrics.inc("eval.runs.total")
+
+        self.container.metrics.observe("eval.run.duration", elapsed)
+
+        for result in results:
+
+            self.container.metrics.inc(
+
+                "eval.cases.total",
+
+                labels={"context": result.context, "passed": str(result.passed).lower()},
+
+            )
 
 
 
@@ -202,9 +268,67 @@ class EvalRunner:
 
 
 
+    async def _run_cases(
+
+        self,
+
+        cases: list[dict[str, Any]],
+
+        parallelism: int | None = None,
+
+    ) -> list[EvalResult]:
+
+        """受控并发执行：纯 advisory 串行，契约用例可并行."""
+
+        workers = max(1, parallelism or settings.eval_parallelism)
+
+        if workers <= 1 or len(cases) <= 1:
+            return [await self._run_case(case) for case in cases]
+
+        # 并行仅用于契约/API 用例；含 orchestrator 的纯 advisory 仍整体串行
+        orchestrator_cases = [
+            case for case in cases
+            if case.get("context", "advisory") == "advisory"
+            and not case.get("steps")
+            and not case.get("path")
+        ]
+        contract_cases = [case for case in cases if case not in orchestrator_cases]
+
+        results_map: dict[str, EvalResult] = {}
+        for case in orchestrator_cases:
+            result = await self._run_case(case)
+            results_map[case["id"]] = result
+
+        if contract_cases:
+            sem = asyncio.Semaphore(workers)
+
+            async def _run_contract(case: dict[str, Any]) -> tuple[str, EvalResult]:
+                async with sem:
+                    return case["id"], await self._run_case(case)
+
+            pairs = await asyncio.gather(*[_run_contract(case) for case in contract_cases])
+            for case_id, result in pairs:
+                results_map[case_id] = result
+
+        return [results_map[case["id"]] for case in cases]
+
+
+
     # 执行单条评测用例
 
     async def _run_case(self, case: dict[str, Any]) -> EvalResult:
+
+        context = case.get("context", "advisory")
+
+        if context == "advisory" and not case.get("steps") and not case.get("path"):
+
+            return await self._run_advisory_case(case)
+
+        return await self._run_context_case(case)
+
+
+
+    async def _run_advisory_case(self, case: dict[str, Any]) -> EvalResult:
 
         case_id = case["id"]  # 读取用例 ID
 
@@ -248,6 +372,8 @@ class EvalRunner:
 
                 rubric=str(case.get("expectations", {}).get("judge_rubric", "")),
 
+                context="advisory",
+
             )
 
             checks["llm_judge"] = judge.passed  # 写入 checks
@@ -261,6 +387,12 @@ class EvalRunner:
                 case_id=case_id,
 
                 passed=passed,
+
+                context="advisory",
+
+                tags=list(case.get("tags", ["smoke"])),
+
+                severity=str(case.get("severity", "blocker")),
 
                 checks=checks,
 
@@ -276,7 +408,127 @@ class EvalRunner:
 
         except Exception as exc:
 
-            return EvalResult(case_id, False, error=str(exc))  # 异常时标记失败
+            return EvalResult(case_id, False, context="advisory", error=str(exc))  # 异常时标记失败
+
+
+
+    async def _run_context_case(self, case: dict[str, Any]) -> EvalResult:
+
+        case_id = case["id"]
+
+        ctx_name = str(case.get("context", "unknown"))
+
+        query = case.get("query") or f"{ctx_name}:{case_id}"
+
+        try:
+
+            outcome = await self.context_runner.run(case)
+
+            if outcome.error:
+
+                return EvalResult(case_id=case_id, passed=False, context=ctx_name, error=outcome.error)
+
+            expectations = case.get("expectations", {})
+
+            checks = check_response_expectations(
+
+                status_code=outcome.status_code,
+
+                body=outcome.body,
+
+                expectations=expectations,
+
+            )
+
+            rubric_cfg = get_rubric_registry().resolve(ctx_name, expectations)
+            rubric = rubric_cfg["rubric"]
+            enforce_judge = bool(expectations.get("judge_rubric")) or bool(expectations.get("enforce_judge"))
+
+            if enforce_judge and settings.eval_judge_enabled:
+                judge = await self.judge.score(
+                    query=query,
+                    answer=outcome.answer,
+                    tool_trace=outcome.tool_trace,
+                    rubric=rubric,
+                    context=ctx_name,
+                )
+                checks["llm_judge"] = judge.passed
+                judge_score = judge.score
+                judge_reason = judge.reason
+            else:
+                checks["llm_judge"] = True
+                judge_score = None
+                judge_reason = "契约用例默认跳过 Judge"
+
+            grounding = self.grounding.check_context(
+                context=ctx_name,
+                answer=outcome.answer,
+                body=outcome.body if isinstance(outcome.body, dict) else {"items": outcome.body},
+                tool_trace=outcome.tool_trace,
+                expectations=expectations,
+            )
+
+            if grounding.applicable:
+
+                checks["grounding"] = grounding.passed
+
+            passed = all(checks.values())
+
+            return EvalResult(
+
+                case_id=case_id,
+
+                passed=passed,
+
+                context=ctx_name,
+
+                tags=list(case.get("tags", ["smoke"])),
+
+                severity=str(case.get("severity", "blocker")),
+
+                checks=checks,
+
+                judge_score=judge_score,
+
+                judge_reason=judge_reason,
+
+                grounding_reason=grounding.reason,
+
+                answer_preview=outcome.answer[:300],
+
+            )
+
+        except Exception as exc:
+
+            return EvalResult(case_id, False, context=ctx_name, error=str(exc))
+
+
+
+    @staticmethod
+
+    def _summarize_by_context(results: list[EvalResult]) -> dict[str, dict[str, Any]]:
+
+        summary: dict[str, dict[str, Any]] = {}
+
+        for result in results:
+
+            bucket = summary.setdefault(result.context, {"total": 0, "passed": 0})
+
+            bucket["total"] += 1
+
+            if result.passed:
+
+                bucket["passed"] += 1
+
+        for bucket in summary.values():
+
+            total = bucket["total"]
+
+            passed = bucket["passed"]
+
+            bucket["pass_rate"] = round(passed / total * 100, 1) if total else 0.0
+
+        return summary
 
 
 
@@ -338,6 +590,12 @@ class EvalRunner:
 
             "case_id": result.case_id,
 
+            "context": result.context,
+
+            "tags": result.tags,
+
+            "severity": result.severity,
+
             "passed": result.passed,
 
             "checks": result.checks,
@@ -398,6 +656,12 @@ async def run_evaluation(
 
     compare_baseline: bool = True,
 
+    suite: bool = False,
+
+    suite_mode: str | None = None,
+
+    parallelism: int | None = None,
+
 ) -> dict[str, Any]:
 
     if container is None:  # 未传入容器时自行创建
@@ -410,13 +674,17 @@ async def run_evaluation(
 
     path = cases_path or default_cases_path()  # 定位用例文件
 
-    return await EvalRunner(container, path).run_all(
+    cases = load_suite_cases(path, mode=suite_mode) if suite else None
+
+    return await EvalRunner(container, path, cases=cases, suite_mode=suite_mode).run_all(
 
         case_ids=case_ids,
 
         save_report=save_report,
 
         compare_baseline=compare_baseline,
+
+        parallelism=parallelism,
 
     )
 

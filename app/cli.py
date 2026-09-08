@@ -88,13 +88,27 @@ async def run_chat(message: str, user_id: str = "default") -> None:
 
 # 运行评测命令并展示结果表格
 
-async def run_eval_cmd() -> None:
+async def run_eval_cmd(*, advisory_only: bool = False, suite_mode: str | None = None) -> None:
 
     container = await create_container()  # 初始化容器
 
-    report = await run_evaluation(container)  # 执行评测
+    if advisory_only:
 
-    table = Table(title=f"评测 ({report['passed']}/{report['total']} 通过)")  # 创建结果表
+        report = await run_evaluation(container, suite=False)
+
+    else:
+
+        report = await run_evaluation(
+            container,
+            suite=True,
+            suite_mode=suite_mode or settings.eval_suite,
+        )
+
+    title = "advisory 评测" if advisory_only else "全套件评测"
+
+    table = Table(title=f"{title} ({report['passed']}/{report['total']} 通过)")  # 创建结果表
+
+    table.add_column("上下文")  # 上下文列
 
     table.add_column("用例")  # 用例 ID 列
 
@@ -108,11 +122,29 @@ async def run_eval_cmd() -> None:
 
         checks = ", ".join(f"{k}={'OK' if v else 'X'}" for k, v in item.get("checks", {}).items())  # 格式化检查项
 
-        table.add_row(item["case_id"], status, checks or "-")  # 添加行
+        table.add_row(item.get("context", "advisory"), item["case_id"], status, checks or "-")  # 添加行
 
     console.print(table)  # 打印表格
 
     console.print(f"通过率: [bold]{report['pass_rate']}%[/bold]")  # 打印通过率
+
+    by_context = report.get("by_context") or {}
+
+    if by_context:
+
+        ctx_table = Table(title="按上下文汇总")
+
+        ctx_table.add_column("上下文")
+
+        ctx_table.add_column("通过/总数")
+
+        ctx_table.add_column("通过率")
+
+        for ctx, stats in sorted(by_context.items()):
+
+            ctx_table.add_row(ctx, f"{stats['passed']}/{stats['total']}", f"{stats['pass_rate']}%")
+
+        console.print(ctx_table)
 
     regression = report.get("regression") or {}  # 回归趋势
 
@@ -146,7 +178,11 @@ def main() -> None:
 
     chat_p.add_argument("--user-id", default="default")  # 可选用户 ID
 
-    sub.add_parser("eval")  # eval 子命令
+    eval_p = sub.add_parser("eval")  # eval 子命令
+
+    eval_p.add_argument("--advisory-only", action="store_true", help="仅跑 advisory 5 条用例")  # 兼容旧版
+
+    eval_p.add_argument("--suite", choices=["smoke", "full", "industry"], help="套件模式")
 
     sub.add_parser("migrate")  # migrate 子命令：仅执行数据库迁移
 
@@ -164,7 +200,10 @@ def main() -> None:
 
     elif args.command == "eval":  # 评测模式
 
-        asyncio.run(run_eval_cmd())
+        asyncio.run(run_eval_cmd(
+            advisory_only=getattr(args, "advisory_only", False),
+            suite_mode=getattr(args, "suite", None),
+        ))
 
     elif args.command == "migrate":  # 迁移模式：多副本部署时由发布流程单独执行
 

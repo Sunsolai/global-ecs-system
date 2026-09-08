@@ -1,0 +1,48 @@
+cases:
+  - id: assessment_session_flow
+    context: assessment
+    tags: [smoke]
+    severity: blocker
+    steps:
+      - method: POST
+        path: /assessment/sessions
+        json:
+          trainee_id: harness_eval
+          scenario: travel_gear
+        extract:
+          session_id: session_id
+      - method: POST
+        path: /assessment/sessions/{session_id}/simulate
+        json:
+          trainee_response: "您好，这款背包采用碳纤维材质，轻量耐用。"
+      - method: GET
+        path: /assessment/sessions/{session_id}/report
+    expectations:
+      status_code: 200
+      json:
+        must_have: [mode]
+
+  - id: assessment_report_scores
+    context: assessment
+    tags: [regression]
+    severity: major
+    steps:
+      - method: POST
+        path: /assessment/sessions
+        json:
+          trainee_id: harness_regression
+          scenario: travel_gear
+        extract:
+          session_id: session_id
+      - method: POST
+        path: /assessment/sessions/{session_id}/simulate
+        json:
+          trainee_response: "推荐这款背包，轻量耐用，符合您的预算。"
+      - method: GET
+        path: /assessment/sessions/{session_id}/report
+    expectations:
+      status_code: 200
+      json:
+        must_have: [mode, rubric_scores]
+        min:
+          rubric_scores: 1

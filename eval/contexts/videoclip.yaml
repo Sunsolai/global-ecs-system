@@ -1,0 +1,38 @@
+cases:
+  - id: videoclip_project_clip
+    context: videoclip
+    tags: [smoke]
+    severity: blocker
+    steps:
+      - method: POST
+        path: /videoclip/projects
+        json:
+          title: harness_eval
+          source_uri: mock://eval.mp4
+        extract:
+          project_id: project_id
+      - method: POST
+        path: /videoclip/projects/{project_id}/clip
+        json:
+          platform: douyin
+    expectations:
+      status_code: 200
+      json:
+        must_have: [mode]
+        equals:
+          mode: mock
+
+  - id: videoclip_highlights
+    context: videoclip
+    tags: [regression]
+    severity: major
+    path: /videoclip/projects
+    json:
+      title: harness_highlights
+      source_uri: mock://eval2.mp4
+    expectations:
+      status_code: 200
+      json:
+        must_have: [highlights, analysis_mode]
+        min:
+          highlights: 1

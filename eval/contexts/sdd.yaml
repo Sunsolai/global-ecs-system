@@ -1,0 +1,36 @@
+cases:
+  - id: sdd_pipeline
+    context: sdd
+    tags: [smoke]
+    severity: blocker
+    path: /sdd/runs
+    json:
+      spec_text: "用户登录功能：支持邮箱与 OAuth"
+    expectations:
+      status_code: 200
+      json:
+        must_have: [run_id, mode, stages_completed]
+        equals:
+          mode: mock
+        min:
+          stages_completed: 1
+
+  - id: sdd_run_detail
+    context: sdd
+    tags: [regression]
+    severity: major
+    steps:
+      - method: POST
+        path: /sdd/runs
+        json:
+          spec_text: "购物车结账幂等"
+        extract:
+          run_id: run_id
+      - method: GET
+        path: /sdd/runs/{run_id}
+    expectations:
+      status_code: 200
+      json:
+        must_have: [stage_results, status]
+        min:
+          stage_results: 1

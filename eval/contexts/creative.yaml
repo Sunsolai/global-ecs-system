@@ -1,0 +1,45 @@
+cases:
+  - id: creative_generate
+    context: creative
+    tags: [smoke]
+    severity: blocker
+    path: /creative/generate
+    json:
+      product_name: "评测背包"
+      brand_tone: "专业"
+    expectations:
+      status_code: 200
+      json:
+        must_have: [mode, variants]
+        equals:
+          mode: mock
+        min:
+          variants: 1
+
+  - id: creative_compliance
+    context: creative
+    tags: [smoke]
+    severity: blocker
+    path: /creative/compliance-check
+    json:
+      text: "全网最低价，绝对第一"
+    expectations:
+      status_code: 200
+      json:
+        must_have: [passed, mode, violations]
+
+  - id: creative_social_post
+    context: creative
+    tags: [regression]
+    severity: major
+    path: /creative/generate
+    json:
+      product_name: "钛合金餐具"
+      template: social_post
+      brand_tone: casual
+    expectations:
+      status_code: 200
+      json:
+        must_have: [variants, mode]
+        min:
+          variants: 1
