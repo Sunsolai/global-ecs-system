@@ -1,0 +1,12 @@
+parallel_keywords:
+  - 京东健康
+  - 阿里健康
+  - 多平台
+trade_keywords:
+  - 下单
+  - 购买
+  - 订单
+fork_parallel_min_hits: 2
+task_dispatch_keywords:
+  - 京东健康
+  - 多平台

@@ -1,0 +1,47 @@
+dialogues:
+  - role: customer
+    text: 这款理财有风险吗？
+  - role: agent
+    text: 理财有风险，投资需谨慎，本产品为稳健型。
+  - role: customer
+    text: 最低起购多少？
+  - role: agent
+    text: 1000 元起购，T+1 赎回。
+products:
+  - title: 稳健型理财通
+    category: finance
+    price: 1000.0
+    tags: [稳健, T+1]
+  - title: 消费分期信用卡
+    category: finance
+    price: 0.0
+    tags: [免年费, 分期]
+  - title: 百万医疗险（年缴）
+    category: finance
+    price: 398.0
+    tags: [保障, 续保]
+finetune_samples:
+  - instruction: 推荐稳健理财产品
+    output: 推荐低波动理财通，需提示风险披露。
+  - instruction: 解释保险保障范围
+    output: 百万医疗险涵盖住院与特殊门诊，需阅读条款。
+videoclip:
+  transcript:
+    - start_sec: 0.0
+      end_sec: 15.0
+      text: 欢迎来到金融知识直播间
+    - start_sec: 15.0
+      end_sec: 45.0
+      text: 今天为大家解读稳健型理财产品
+    - start_sec: 45.0
+      end_sec: 90.0
+      text: 理财有风险，投资需谨慎
+  highlights:
+    - start_sec: 15.0
+      end_sec: 45.0
+      score: 0.88
+      reason: 产品解读核心段
+    - start_sec: 45.0
+      end_sec: 60.0
+      score: 0.86
+      reason: 合规风险提示

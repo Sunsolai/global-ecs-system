@@ -1,0 +1,13 @@
+id: apparel
+display_name: 服装
+default_category: apparel
+preference_namespace: apparel
+brand_name: Globex Fashion
+catalog: catalog/products.json
+prompts: prompts/agents.yaml
+knowledge_dir: knowledge
+eval_cases: eval/cases.yaml
+platforms:
+  - taobao
+  - tmall
+  - jd

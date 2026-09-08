@@ -1,0 +1,40 @@
+# Production overlay — use with base compose:
+#   docker compose -f docker/docker-compose.yaml -f docker/docker-compose.prod.yaml up -d
+
+services:
+  app:
+    ports: !override []
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    ports: !override []
+
+  frontend:
+    ports: !override
+      - "${FRONTEND_PORT:-8080}:80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

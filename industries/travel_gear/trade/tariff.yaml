@@ -1,0 +1,15 @@
+policies:
+  - country: US
+    category: travel
+    duty_rate: 0.0
+    note: 小额包裹免税
+  - country: UK
+    category: travel
+    duty_rate: 0.05
+    note: 135英镑以下低税率
+  - country: SG
+    category: travel
+    duty_rate: 0.07
+    note: GST 7%
+default_rate: 0.10
+default_note: 默认税率

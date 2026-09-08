@@ -1,0 +1,26 @@
+remember_preference:
+  trigger: 记住
+  args:
+    key: avoid_materials
+    value: 化纤
+    category: apparel
+preference_recall:
+  trigger_keywords:
+    - 偏好
+    - 之前
+  answer: 已读取长期偏好：避开劣质化纤，服装预算 300 元以内。推荐纯棉休闲T恤。
+remember_confirm:
+  answer: 已记录偏好：不喜欢劣质化纤，预算 500 元以内。
+search_defaults:
+  budget: 300
+  avoid_materials_trigger: 不要化纤
+  avoid_materials:
+    - 化纤
+  durable_tags:
+    - 透气
+    - 舒适
+  durable_keywords:
+    - 透气
+    - 舒适
+  backpack_keyword: 夹克
+backpack_answer: 推荐：防风冲锋夹克（299元），防风防水，城市户外两用。

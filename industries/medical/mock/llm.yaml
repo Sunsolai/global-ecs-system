@@ -1,0 +1,25 @@
+remember_preference:
+  trigger: 记住
+  args:
+    key: preferred_brand
+    value: 欧姆龙
+    category: medical
+preference_recall:
+  trigger_keywords:
+    - 偏好
+    - 之前
+  answer: 已读取长期偏好：偏好欧姆龙品牌，预算 200 元以内。推荐电子血压计。
+remember_confirm:
+  answer: 已记录偏好：偏好欧姆龙品牌，预算 300 元以内。
+search_defaults:
+  budget: 200
+  avoid_materials_trigger: ""
+  avoid_materials: []
+  durable_tags:
+    - 精准
+    - 家用
+  durable_keywords:
+    - 精准
+    - 家用
+  backpack_keyword: 血压计
+backpack_answer: 推荐：电子血压计（199元），上臂式，家用精准。

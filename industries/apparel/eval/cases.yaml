@@ -1,0 +1,29 @@
+cases:
+  - id: budget_material_filter
+    query: "帮我找300元以内、透气舒适、不要化纤的服装"
+    expectations:
+      must_call_tool: product_search
+      must_not_contain:
+        - "劣质化纤"
+
+  - id: long_term_memory_recall
+    query: "根据我之前的偏好，推荐服装"
+    expectations:
+      must_call_tool: get_preferences
+
+  - id: multi_turn_fact_retention
+    query: "我预算300元，要透气的。帮我找T恤"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "T恤"
+
+  - id: tool_error_no_hallucination
+    query: "搜索不存在的平台 xyz123 上的商品"
+    expectations:
+      no_hallucination_on_tool_error: true
+
+  - id: preference_save
+    query: "记住我不喜欢劣质化纤，预算500以内"
+    expectations:
+      must_call_tool: remember_preference

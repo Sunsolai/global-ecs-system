@@ -1,0 +1,9 @@
+welcome_title: Globex 服装助手
+welcome_message: 你好！我是 Globex 服装购物助手，可以帮你检索服饰、记住偏好、下单购买。
+assistant_avatar: F
+platform_title: Globex Fashion Platform
+cli_title: Globex Fashion Concierge
+quick_questions:
+  - 帮我找300元以内、透气舒适的纯棉T恤
+  - 根据我之前的偏好，推荐服装
+  - 推荐一款防风冲锋夹克

@@ -1,0 +1,12 @@
+parallel_keywords:
+  - 银行
+  - 多平台
+trade_keywords:
+  - 下单
+  - 购买
+  - 申请
+  - 订单
+fork_parallel_min_hits: 2
+task_dispatch_keywords:
+  - 银行
+  - 多平台

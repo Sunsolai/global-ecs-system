@@ -1,0 +1,122 @@
+[
+  {
+    "id": "p001",
+    "title": "铝合金折叠登山杖",
+    "price": 89.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["铝合金"],
+    "tags": ["耐用", "抗摔", "轻量"],
+    "description": "7075铝合金，折叠便携，适合徒步旅行",
+    "rating": 4.8,
+    "platform": "amazon"
+  },
+  {
+    "id": "p002",
+    "title": "牛津布防水收纳袋套装",
+    "price": 45.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["牛津布"],
+    "tags": ["防水", "耐用", "收纳"],
+    "description": "三层牛津布，耐磨防水，旅行收纳必备",
+    "rating": 4.6,
+    "platform": "shopee"
+  },
+  {
+    "id": "p003",
+    "title": "钛合金便携餐具套装",
+    "price": 128.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["钛合金"],
+    "tags": ["轻量", "耐用", "户外"],
+    "description": "纯钛材质，轻量抗腐蚀，户外露营首选",
+    "rating": 4.9,
+    "platform": "amazon"
+  },
+  {
+    "id": "p004",
+    "title": "塑料折叠水杯",
+    "price": 15.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["塑料"],
+    "tags": ["轻量", "折叠"],
+    "description": "Tritan塑料，可折叠",
+    "rating": 4.2,
+    "platform": "temu"
+  },
+  {
+    "id": "p005",
+    "title": "碳纤维旅行背包 40L",
+    "price": 299.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["碳纤维", "尼龙"],
+    "tags": ["耐用", "大容量", "轻量"],
+    "description": "碳纤维背板，尼龙面料，40L大容量",
+    "rating": 4.7,
+    "platform": "amazon"
+  },
+  {
+    "id": "p006",
+    "title": "硅胶折叠餐盒",
+    "price": 35.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["硅胶"],
+    "tags": ["折叠", "便携"],
+    "description": "食品级硅胶，可折叠收纳",
+    "rating": 4.4,
+    "platform": "shopee"
+  },
+  {
+    "id": "p007",
+    "title": "不锈钢保温壶 500ml",
+    "price": 68.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["不锈钢"],
+    "tags": ["耐用", "保温"],
+    "description": "304不锈钢，24小时保温",
+    "rating": 4.5,
+    "platform": "amazon"
+  },
+  {
+    "id": "p008",
+    "title": "塑料旅行分装瓶套装",
+    "price": 12.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["塑料"],
+    "tags": ["分装", "便携"],
+    "description": "PP塑料分装瓶",
+    "rating": 4.0,
+    "platform": "temu"
+  },
+  {
+    "id": "p009",
+    "title": "防撕裂速干旅行毛巾",
+    "price": 28.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["超细纤维"],
+    "tags": ["速干", "轻量", "耐用"],
+    "description": "超细纤维，速干防撕裂",
+    "rating": 4.6,
+    "platform": "shopee"
+  },
+  {
+    "id": "p010",
+    "title": "ABS硬壳行李箱 20寸",
+    "price": 259.0,
+    "currency": "CNY",
+    "category": "travel",
+    "materials": ["ABS"],
+    "tags": ["抗摔", "耐用", "登机"],
+    "description": "ABS+PC复合材质，抗摔耐用",
+    "rating": 4.7,
+    "platform": "amazon"
+  }
+]

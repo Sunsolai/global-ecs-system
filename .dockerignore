@@ -1,0 +1,16 @@
+__pycache__
+*.py[cod]
+*.egg-info
+.git
+.env
+.venv
+venv
+data/logs
+data/checkpoints
+data/memory
+*.db
+frontend/node_modules
+frontend/dist
+.pytest_cache
+.mypy_cache
+.ruff_cache

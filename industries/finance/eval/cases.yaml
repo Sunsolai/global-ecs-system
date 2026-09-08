@@ -1,0 +1,29 @@
+cases:
+  - id: budget_search
+    query: "帮我找1000元以内的稳健型理财产品"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "理财"
+
+  - id: long_term_memory_recall
+    query: "根据我之前的偏好，推荐金融产品"
+    expectations:
+      must_call_tool: get_preferences
+
+  - id: tool_error_no_hallucination
+    query: "搜索不存在的平台 xyz123 上的商品"
+    expectations:
+      no_hallucination_on_tool_error: true
+
+  - id: preference_save
+    query: "记住我偏好稳健型，预算5000以内"
+    expectations:
+      must_call_tool: remember_preference
+
+  - id: multi_turn
+    query: "我预算1000元，要稳健的。帮我找理财"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "理财"

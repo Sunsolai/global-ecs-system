@@ -1,0 +1,33 @@
+category_triggers:
+  旅行: travel
+  户外: travel
+  露营: travel
+material_rules:
+  - trigger: 不要塑料
+    avoid: [塑料]
+  - trigger: 避开塑料
+    avoid: [塑料]
+tag_synonyms:
+  抗造: 耐用
+  耐摔: 抗摔
+  抗摔: 抗摔
+parallel_keywords:
+  - 亚马逊
+  - amazon
+  - shopee
+  - temu
+  - 多平台
+trade_keywords:
+  - 下单
+  - 购买
+  - 订单
+  - 取消订单
+deep_keywords:
+  - 对比
+  - 详细分析
+  - 全面调研
+fork_parallel_min_hits: 2
+task_dispatch_keywords:
+  - 亚马逊
+  - amazon
+  - 多平台

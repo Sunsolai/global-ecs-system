@@ -1,0 +1,30 @@
+cases:
+  - id: budget_material_filter
+    query: "帮我找一套300元以内、抗造耐摔、不要塑料的旅行装备"
+    expectations:
+      must_call_tool: product_search
+      must_not_contain:
+        - "塑料折叠水杯"
+        - "塑料旅行分装瓶"
+
+  - id: long_term_memory_recall
+    query: "根据我之前的偏好，推荐旅行装备"
+    expectations:
+      must_call_tool: get_preferences
+
+  - id: multi_turn_fact_retention
+    query: "我预算300元，要耐用的。帮我找旅行背包"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "背包"
+
+  - id: tool_error_no_hallucination
+    query: "搜索不存在的平台 xyz123 上的商品"
+    expectations:
+      no_hallucination_on_tool_error: true
+
+  - id: preference_save
+    query: "记住我不喜欢塑料材质，预算500以内"
+    expectations:
+      must_call_tool: remember_preference

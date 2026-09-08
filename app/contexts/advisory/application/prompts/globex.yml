@@ -1,0 +1,12 @@
+# 已迁移至 industries/travel_gear/prompts/agents.yaml
+# 本文件仅作向后兼容占位，composition 不再读取此路径。
+# 切换行业请设置 GLOBEX_INDUSTRY_ID 并重启服务。
+
+main_agent: |
+  （已废弃 - 请使用 industries/{industry_id}/prompts/agents.yaml）
+
+search_agent: |
+  （已废弃）
+
+trade_agent: |
+  （已废弃）

@@ -1,0 +1,47 @@
+dialogues:
+  - role: customer
+    text: 这套旅行装备防水吗？
+  - role: agent
+    text: 是的，采用 IPX7 防水等级，适合户外使用。
+  - role: customer
+    text: 价格能再优惠一些吗？
+  - role: agent
+    text: 当前已是活动价，满 300 减 30。
+products:
+  - title: 轻量登山杖
+    category: travel
+    price: 128.0
+    tags: [户外, 轻量]
+  - title: 防撕旅行背包
+    category: travel
+    price: 299.0
+    tags: [抗造, 大容量]
+  - title: 速干冲锋衣
+    category: travel
+    price: 459.0
+    tags: [防水, 透气]
+finetune_samples:
+  - instruction: 推荐旅行装备
+    output: 推荐轻量化防水背包，符合户外场景。
+  - instruction: 解释关税
+    output: 关税按商品类别和目的地计算，旅行装备小额包裹可享优惠。
+videoclip:
+  transcript:
+    - start_sec: 0.0
+      end_sec: 15.0
+      text: 欢迎来到我们的跨境电商直播间
+    - start_sec: 15.0
+      end_sec: 45.0
+      text: 今天为大家推荐这款热销旅行装备
+    - start_sec: 45.0
+      end_sec: 90.0
+      text: 限时优惠，点击下方链接立即购买
+  highlights:
+    - start_sec: 15.0
+      end_sec: 45.0
+      score: 0.92
+      reason: 产品推荐高潮段落
+    - start_sec: 45.0
+      end_sec: 60.0
+      score: 0.85
+      reason: 促销号召语

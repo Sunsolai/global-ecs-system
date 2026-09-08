@@ -1,0 +1,12 @@
+id: finance
+display_name: 金融
+default_category: finance
+preference_namespace: finance
+brand_name: Globex Finance
+catalog: catalog/products.json
+prompts: prompts/agents.yaml
+knowledge_dir: knowledge
+eval_cases: eval/cases.yaml
+platforms:
+  - bank_a
+  - bank_b

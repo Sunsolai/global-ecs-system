@@ -1,0 +1,9 @@
+welcome_title: Globex 医疗助手
+welcome_message: 你好！我是 Globex 家用医疗购物助手，可帮你检索血压计、血糖仪等合规医疗用品。
+assistant_avatar: M
+platform_title: Globex Med Platform
+cli_title: Globex Med Concierge
+quick_questions:
+  - 帮我找200元以内的家用血压计
+  - 根据我之前的偏好，推荐医疗用品
+  - 推荐一款血糖仪套装

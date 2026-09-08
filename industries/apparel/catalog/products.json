@@ -1,0 +1,50 @@
+[
+  {
+    "id": "a001",
+    "title": "纯棉休闲T恤",
+    "price": 89.0,
+    "currency": "CNY",
+    "category": "apparel",
+    "materials": ["纯棉"],
+    "tags": ["透气", "舒适", "日常"],
+    "description": "100%纯棉，四季百搭",
+    "rating": 4.7,
+    "platform": "taobao"
+  },
+  {
+    "id": "a002",
+    "title": "防风冲锋夹克",
+    "price": 299.0,
+    "currency": "CNY",
+    "category": "apparel",
+    "materials": ["聚酯纤维"],
+    "tags": ["防风", "防水", "户外"],
+    "description": "三层复合面料，城市户外两用",
+    "rating": 4.8,
+    "platform": "tmall"
+  },
+  {
+    "id": "a003",
+    "title": "弹力运动裤",
+    "price": 128.0,
+    "currency": "CNY",
+    "category": "apparel",
+    "materials": ["氨纶", "聚酯纤维"],
+    "tags": ["弹力", "速干", "运动"],
+    "description": "高弹速干，跑步健身适用",
+    "rating": 4.6,
+    "platform": "jd"
+  },
+  {
+    "id": "a004",
+    "title": "羊毛混纺大衣",
+    "price": 599.0,
+    "currency": "CNY",
+    "category": "apparel",
+    "materials": ["羊毛", "聚酯纤维"],
+    "tags": ["保暖", "商务", "秋冬"],
+    "description": "70%羊毛混纺，商务休闲",
+    "rating": 4.9,
+    "platform": "tmall"
+  }
+]

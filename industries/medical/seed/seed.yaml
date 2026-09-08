@@ -1,0 +1,47 @@
+dialogues:
+  - role: customer
+    text: 这款血压计准确吗？
+  - role: agent
+    text: 已通过医疗器械注册，家用精度可靠。
+  - role: customer
+    text: 有使用教程吗？
+  - role: agent
+    text: 包装内含说明书，也可扫码观看视频教程。
+products:
+  - title: 电子血压计
+    category: medical
+    price: 199.0
+    tags: [家用, 精准]
+  - title: 医用外科口罩（50只）
+    category: medical
+    price: 29.0
+    tags: [防护, 三层]
+  - title: 家用血糖仪套装
+    category: medical
+    price: 158.0
+    tags: [家用, 快速检测]
+finetune_samples:
+  - instruction: 推荐家用血压计
+    output: 推荐已通过注册证的电子血压计，注意定期校准。
+  - instruction: 解释医疗器械合规
+    output: 需查看注册证号，禁止夸大疗效宣传。
+videoclip:
+  transcript:
+    - start_sec: 0.0
+      end_sec: 15.0
+      text: 欢迎来到健康科普直播间
+    - start_sec: 15.0
+      end_sec: 45.0
+      text: 今天为大家讲解家用血压计的正确使用
+    - start_sec: 45.0
+      end_sec: 90.0
+      text: 点击下方链接了解详情
+  highlights:
+    - start_sec: 15.0
+      end_sec: 45.0
+      score: 0.91
+      reason: 核心科普段落
+    - start_sec: 45.0
+      end_sec: 60.0
+      score: 0.80
+      reason: 引导转化

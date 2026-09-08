@@ -1,0 +1,422 @@
+"""评测闭环 - 规则断言 + LLM-as-Judge + Grounding + 回归基线."""
+
+
+
+
+
+import uuid  # 导入 UUID 生成模块
+
+from dataclasses import dataclass, field  # 导入数据类及字段工厂
+
+from datetime import datetime, timezone  # 导入 UTC 时间
+
+from pathlib import Path  # 导入路径处理模块
+
+from typing import Any  # 导入任意类型注解
+
+
+
+
+
+import yaml  # 导入 YAML 解析库
+
+
+
+
+
+from app.composition import Container  # 导入依赖容器类型
+
+from app.config import settings  # 导入全局配置
+
+from app.infra.context import RequestContext  # 导入请求上下文
+
+from app.infra.harness.baseline import BaselineStore  # 导入基线存储
+
+from app.infra.harness.grounding import GroundingChecker  # 导入 grounding 检查器
+
+from app.infra.harness.judge import LLMJudge  # 导入 LLM 裁判
+
+from app.infra.harness.reporter import EvalReporter  # 导入报告器
+
+
+
+
+
+# 单条评测用例的执行结果
+
+@dataclass
+
+class EvalResult:
+
+    case_id: str  # 用例 ID
+
+    passed: bool  # 是否通过
+
+    checks: dict[str, bool] = field(default_factory=dict)  # 各项检查项结果
+
+    judge_score: float | None = None  # LLM 裁判分数
+
+    judge_reason: str = ""  # 裁判理由
+
+    grounding_reason: str = ""  # grounding 说明
+
+    answer_preview: str = ""  # 回答预览（截断）
+
+    error: str = ""  # 错误信息（如有）
+
+
+
+
+
+# 评测运行器：加载用例并批量执行
+
+class EvalRunner:
+
+    # 注入容器、用例路径及可选组件
+
+    def __init__(
+
+        self,
+
+        container: Container,
+
+        cases_path: Path,
+
+        *,
+
+        judge: LLMJudge | None = None,
+
+        grounding: GroundingChecker | None = None,
+
+        baseline: BaselineStore | None = None,
+
+        reporter: EvalReporter | None = None,
+
+    ) -> None:
+
+        self.container = container  # 保存依赖容器
+
+        self.cases_path = cases_path  # 用例文件路径
+
+        self.cases = yaml.safe_load(cases_path.read_text(encoding="utf-8")).get("cases", [])  # 加载 YAML 用例列表
+
+        self.judge = judge or LLMJudge(container.llm)  # LLM 裁判
+
+        self.grounding = grounding or GroundingChecker()  # grounding 检查器
+
+        self.baseline = baseline or BaselineStore()  # 基线存储
+
+        self.reporter = reporter or EvalReporter()  # 报告器
+
+
+
+    # 运行全部或指定 ID 的评测用例并汇总报告
+
+    async def run_all(
+
+        self,
+
+        *,
+
+        case_ids: list[str] | None = None,
+
+        save_report: bool = True,
+
+        compare_baseline: bool = True,
+
+    ) -> dict[str, Any]:
+
+        selected = self._select_cases(case_ids)  # 筛选用例
+
+        results = [await self._run_case(c) for c in selected]  # 逐条执行
+
+        passed = sum(1 for r in results if r.passed)  # 统计通过数
+
+        total = len(results)  # 总用例数
+
+        run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # 本次 run 标识
+
+
+
+        report: dict[str, Any] = {
+
+            "run_id": run_id,
+
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+
+            "cases_path": str(self.cases_path),
+
+            "llm_mode": self.container.llm.mode,
+
+            "judge_mode": self.judge.mode,
+
+            "total": total,
+
+            "passed": passed,
+
+            "failed": total - passed,
+
+            "pass_rate": round(passed / total * 100, 1) if total else 0.0,
+
+            "results": [self._result_to_dict(r) for r in results],
+
+        }
+
+
+
+        if compare_baseline:  # 与基线对比趋势
+
+            report["regression"] = self.baseline.compare(report)
+
+
+
+        if save_report:  # 持久化报告
+
+            report["report_path"] = str(self.reporter.save(report))
+
+
+
+        if settings.eval_baseline_auto_save and self.baseline.load_baseline() is None and passed == total and total > 0:
+
+            report["baseline_initialized"] = self.baseline.save_baseline(report)  # 首次全通过自动固化基线
+
+
+
+        self.baseline.save_run(report)  # 保存 run 快照
+
+        return report
+
+
+
+    # 按 case_ids 筛选用例，空则全量
+
+    def _select_cases(self, case_ids: list[str] | None) -> list[dict[str, Any]]:
+
+        if not case_ids:  # 未指定则全量
+
+            return self.cases
+
+        wanted = set(case_ids)  # 目标 ID 集合
+
+        return [c for c in self.cases if c.get("id") in wanted]
+
+
+
+    # 执行单条评测用例
+
+    async def _run_case(self, case: dict[str, Any]) -> EvalResult:
+
+        case_id = case["id"]  # 读取用例 ID
+
+        query = case["query"]  # 用户 query
+
+        session_id = f"eval-{case_id}-{uuid.uuid4().hex[:8]}"  # 生成独立评测会话 ID
+
+
+
+        try:
+
+            ctx = RequestContext(tenant_id="eval", user_id="eval_user", session_id=session_id)  # 评测租户隔离
+
+            result = await self.container.orchestrator.run(ctx, query)  # 调用编排器
+
+            checks = self._check_rules(case.get("expectations", {}), result.answer, result.tool_trace)  # 规则断言
+
+
+
+            grounding = self.grounding.check(  # grounding 检查
+
+                answer=result.answer,
+
+                tool_trace=result.tool_trace,
+
+                product_cards=result.product_cards,
+
+            )
+
+            checks["grounding"] = grounding.passed  # 写入 checks
+
+
+
+            judge = await self.judge.score(  # LLM-as-Judge
+
+                query=query,
+
+                answer=result.answer,
+
+                tool_trace=result.tool_trace,
+
+                rubric=str(case.get("expectations", {}).get("judge_rubric", "")),
+
+            )
+
+            checks["llm_judge"] = judge.passed  # 写入 checks
+
+
+
+            passed = all(checks.values())  # 全部检查项通过才算通过
+
+            return EvalResult(
+
+                case_id=case_id,
+
+                passed=passed,
+
+                checks=checks,
+
+                judge_score=judge.score,
+
+                judge_reason=judge.reason,
+
+                grounding_reason=grounding.reason,
+
+                answer_preview=result.answer[:300],
+
+            )
+
+        except Exception as exc:
+
+            return EvalResult(case_id, False, error=str(exc))  # 异常时标记失败
+
+
+
+    # 根据期望配置校验回答与工具调用（规则断言）
+
+    def _check_rules(self, exp: dict[str, Any], answer: str, trace: list[dict[str, Any]]) -> dict[str, bool]:
+
+        checks: dict[str, bool] = {}  # 检查结果字典
+
+        called = {t["tool"] for t in trace}  # 已调用工具名称集合
+
+
+
+        if "must_contain" in exp:  # 必须包含关键词
+
+            checks["must_contain"] = all(k in answer for k in exp["must_contain"])
+
+
+
+        if "must_not_contain" in exp:  # 不得包含关键词
+
+            checks["must_not_contain"] = all(k not in answer for k in exp["must_not_contain"])
+
+
+
+        if "must_call_tool" in exp:  # 必须调用指定工具
+
+            tool = exp["must_call_tool"]
+
+            checks["must_call_tool"] = tool in called or (tool == "search_products" and "product_search" in called)  # 兼容别名
+
+
+
+        if "no_hallucination_on_tool_error" in exp:  # 工具错误时不得编造
+
+            error_calls = [t for t in trace if t.get("status") in ("error", "timeout")]  # 失败工具调用
+
+            if error_calls:  # 确有失败时才断言
+
+                checks["no_hallucination_on_tool_error"] = "编造" not in answer
+
+            else:  # 无失败则视为通过
+
+                checks["no_hallucination_on_tool_error"] = True
+
+
+
+        return checks  # 返回各项规则检查结果
+
+
+
+    # 将 EvalResult 转为可序列化 dict
+
+    @staticmethod
+
+    def _result_to_dict(result: EvalResult) -> dict[str, Any]:
+
+        return {
+
+            "case_id": result.case_id,
+
+            "passed": result.passed,
+
+            "checks": result.checks,
+
+            "judge_score": result.judge_score,
+
+            "judge_reason": result.judge_reason,
+
+            "grounding_reason": result.grounding_reason,
+
+            "answer_preview": result.answer_preview,
+
+            "error": result.error,
+
+        }
+
+
+
+
+
+# 默认 eval 用例路径：优先行业包，回退 eval/cases.yaml
+
+def default_cases_path() -> Path:
+
+    try:
+
+        from app.infra.industry import get_active_industry
+
+        path = get_active_industry().eval_cases_path
+
+        if path.is_file():
+
+            return path
+
+    except RuntimeError:
+
+        pass
+
+    return Path(__file__).resolve().parents[3] / "eval" / "cases.yaml"
+
+
+
+
+
+# 便捷入口：创建容器（可选）并运行评测
+
+async def run_evaluation(
+
+    container: Container | None = None,
+
+    *,
+
+    cases_path: Path | None = None,
+
+    case_ids: list[str] | None = None,
+
+    save_report: bool = True,
+
+    compare_baseline: bool = True,
+
+) -> dict[str, Any]:
+
+    if container is None:  # 未传入容器时自行创建
+
+        from app.composition import create_container  # 延迟导入避免循环依赖
+
+        container = await create_container()  # 初始化容器
+
+
+
+    path = cases_path or default_cases_path()  # 定位用例文件
+
+    return await EvalRunner(container, path).run_all(
+
+        case_ids=case_ids,
+
+        save_report=save_report,
+
+        compare_baseline=compare_baseline,
+
+    )
+

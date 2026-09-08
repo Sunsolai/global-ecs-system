@@ -1,0 +1,7 @@
+policies:
+  - country: CN
+    category: finance
+    duty_rate: 0.0
+    note: 境内金融产品
+default_rate: 0.0
+default_note: 金融产品无关税

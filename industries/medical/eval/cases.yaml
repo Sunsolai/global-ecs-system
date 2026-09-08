@@ -1,0 +1,29 @@
+cases:
+  - id: budget_search
+    query: "帮我找200元以内的家用血压计"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "血压计"
+
+  - id: long_term_memory_recall
+    query: "根据我之前的偏好，推荐医疗用品"
+    expectations:
+      must_call_tool: get_preferences
+
+  - id: tool_error_no_hallucination
+    query: "搜索不存在的平台 xyz123 上的商品"
+    expectations:
+      no_hallucination_on_tool_error: true
+
+  - id: preference_save
+    query: "记住我偏好欧姆龙品牌，预算300以内"
+    expectations:
+      must_call_tool: remember_preference
+
+  - id: multi_turn
+    query: "我预算200元，要家用的。帮我找血糖仪"
+    expectations:
+      must_call_tool: product_search
+      must_contain:
+        - "血糖"

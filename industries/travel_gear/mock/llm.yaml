@@ -1,0 +1,26 @@
+remember_preference:
+  trigger: 记住
+  args:
+    key: avoid_materials
+    value: 塑料
+    category: travel
+preference_recall:
+  trigger_keywords:
+    - 偏好
+    - 之前
+  answer: 已读取长期偏好：避开塑料，旅行预算 300 元以内。推荐铝合金登山杖。
+remember_confirm:
+  answer: 已记录偏好：不喜欢塑料，预算 500 元以内。
+search_defaults:
+  budget: 300
+  avoid_materials_trigger: 不要塑料
+  avoid_materials:
+    - 塑料
+  durable_tags:
+    - 耐用
+    - 抗摔
+  durable_keywords:
+    - 抗造
+    - 耐摔
+  backpack_keyword: 背包
+backpack_answer: 推荐：碳纤维旅行背包 40L（299元），轻量耐用，符合预算。

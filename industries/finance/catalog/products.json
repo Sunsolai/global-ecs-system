@@ -1,0 +1,38 @@
+[
+  {
+    "id": "f001",
+    "title": "稳健型理财通",
+    "price": 1000.0,
+    "currency": "CNY",
+    "category": "finance",
+    "materials": [],
+    "tags": ["稳健", "T+1", "低门槛"],
+    "description": "七日年化约2.1%，1000元起购",
+    "rating": 4.5,
+    "platform": "bank_a"
+  },
+  {
+    "id": "f002",
+    "title": "消费分期信用卡",
+    "price": 0.0,
+    "currency": "CNY",
+    "category": "finance",
+    "materials": [],
+    "tags": ["免年费", "分期", "积分"],
+    "description": "首年免年费，消费分期低至3期0手续费",
+    "rating": 4.6,
+    "platform": "bank_b"
+  },
+  {
+    "id": "f003",
+    "title": "百万医疗险（年缴）",
+    "price": 398.0,
+    "currency": "CNY",
+    "category": "finance",
+    "materials": [],
+    "tags": ["保障", "续保", "0免赔额选项"],
+    "description": "600万保额，涵盖住院与特殊门诊",
+    "rating": 4.7,
+    "platform": "bank_a"
+  }
+]

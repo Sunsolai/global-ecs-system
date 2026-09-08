@@ -1,0 +1,13 @@
+id: travel_gear
+display_name: 旅行装备
+default_category: travel
+preference_namespace: travel
+brand_name: Globex
+catalog: catalog/products.json
+prompts: prompts/agents.yaml
+knowledge_dir: knowledge
+eval_cases: eval/cases.yaml
+platforms:
+  - amazon
+  - shopee
+  - temu

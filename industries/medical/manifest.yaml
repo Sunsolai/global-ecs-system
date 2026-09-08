@@ -1,0 +1,12 @@
+id: medical
+display_name: 医疗
+default_category: medical
+preference_namespace: medical
+brand_name: Globex Med
+catalog: catalog/products.json
+prompts: prompts/agents.yaml
+knowledge_dir: knowledge
+eval_cases: eval/cases.yaml
+platforms:
+  - jd_health
+  - ali_health

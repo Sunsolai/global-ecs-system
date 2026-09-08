@@ -1,0 +1,25 @@
+remember_preference:
+  trigger: 记住
+  args:
+    key: risk_level
+    value: 稳健
+    category: finance
+preference_recall:
+  trigger_keywords:
+    - 偏好
+    - 之前
+  answer: 已读取长期偏好：偏好稳健型产品，预算 1000 元以内。推荐稳健型理财通。
+remember_confirm:
+  answer: 已记录偏好：偏好稳健型，预算 5000 元以内。
+search_defaults:
+  budget: 1000
+  avoid_materials_trigger: ""
+  avoid_materials: []
+  durable_tags:
+    - 稳健
+    - 低门槛
+  durable_keywords:
+    - 稳健
+    - 低门槛
+  backpack_keyword: 理财
+backpack_answer: 推荐：稳健型理财通（1000元起），七日年化约2.1%，T+1赎回。

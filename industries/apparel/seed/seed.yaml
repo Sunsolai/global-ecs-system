@@ -1,0 +1,47 @@
+dialogues:
+  - role: customer
+    text: 这件T恤会起球吗？
+  - role: agent
+    text: 纯棉面料，正常洗涤不易起球。
+  - role: customer
+    text: 有更大尺码吗？
+  - role: agent
+    text: S到 XXL 均有现货。
+products:
+  - title: 纯棉休闲T恤
+    category: apparel
+    price: 89.0
+    tags: [透气, 舒适]
+  - title: 防风冲锋夹克
+    category: apparel
+    price: 299.0
+    tags: [防风, 防水]
+  - title: 弹力运动裤
+    category: apparel
+    price: 128.0
+    tags: [弹力, 速干]
+finetune_samples:
+  - instruction: 推荐夏季服装
+    output: 推荐透气纯棉T恤，适合日常通勤。
+  - instruction: 解释面料差异
+    output: 纯棉透气舒适，化纤速干但需关注品质。
+videoclip:
+  transcript:
+    - start_sec: 0.0
+      end_sec: 15.0
+      text: 欢迎来到时尚穿搭直播间
+    - start_sec: 15.0
+      end_sec: 45.0
+      text: 今天为大家推荐这款热销防风夹克
+    - start_sec: 45.0
+      end_sec: 90.0
+      text: 限时折扣，点击链接立即下单
+  highlights:
+    - start_sec: 15.0
+      end_sec: 45.0
+      score: 0.90
+      reason: 产品展示高潮
+    - start_sec: 45.0
+      end_sec: 60.0
+      score: 0.82
+      reason: 促销号召

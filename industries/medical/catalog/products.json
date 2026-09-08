@@ -1,0 +1,38 @@
+[
+  {
+    "id": "m001",
+    "title": "电子血压计",
+    "price": 199.0,
+    "currency": "CNY",
+    "category": "medical",
+    "materials": ["ABS"],
+    "tags": ["家用", "精准", "便携"],
+    "description": "上臂式电子血压计， medically 级精度",
+    "rating": 4.8,
+    "platform": "jd_health"
+  },
+  {
+    "id": "m002",
+    "title": "医用外科口罩（50只）",
+    "price": 29.0,
+    "currency": "CNY",
+    "category": "medical",
+    "materials": ["无纺布"],
+    "tags": ["防护", "三层", "灭菌"],
+    "description": "三层防护，符合医用标准",
+    "rating": 4.7,
+    "platform": "ali_health"
+  },
+  {
+    "id": "m003",
+    "title": "家用血糖仪套装",
+    "price": 158.0,
+    "currency": "CNY",
+    "category": "medical",
+    "materials": ["塑料", "电子元件"],
+    "tags": ["家用", "快速检测", "便携"],
+    "description": "含试纸50片，5秒出结果",
+    "rating": 4.6,
+    "platform": "jd_health"
+  }
+]

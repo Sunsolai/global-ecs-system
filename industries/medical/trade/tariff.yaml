@@ -1,0 +1,11 @@
+policies:
+  - country: US
+    category: medical
+    duty_rate: 0.0
+    note: 部分医疗用品免税
+  - country: CN
+    category: medical
+    duty_rate: 0.0
+    note: 境内医疗器械
+default_rate: 0.05
+default_note: 默认医疗用品税率

@@ -1,0 +1,9 @@
+welcome_title: Globex 旅行装备助手
+welcome_message: 你好！我是 Globex 旅行装备购物助手，可以帮你检索商品、记住偏好、下单购买。
+assistant_avatar: G
+platform_title: Globex Agent Platform
+cli_title: Globex CommerceConcierge
+quick_questions:
+  - 帮我找一套300元以内、抗造耐摔、不要塑料的旅行装备
+  - 根据我之前的偏好，推荐旅行装备
+  - 推荐一款轻量钛合金餐具

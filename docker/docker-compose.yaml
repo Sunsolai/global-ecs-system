@@ -1,0 +1,130 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "${GLOBEX_PORT:-8000}:8000"
+    environment:
+      - GLOBEX_LLM_MODE=${GLOBEX_LLM_MODE:-mock}
+      - GLOBEX_EMBEDDING_MODE=${GLOBEX_EMBEDDING_MODE:-mock}
+      - GLOBEX_ASR_MODE=${GLOBEX_ASR_MODE:-mock}
+      - GLOBEX_FFMPEG_MODE=${GLOBEX_FFMPEG_MODE:-mock}
+      - GLOBEX_REDIS_URL=redis://redis:6379/0
+      - GLOBEX_DATA_DIR=/app/data
+      - GLOBEX_DB_URL=sqlite+aiosqlite:////app/data/globex.db
+      - GLOBEX_INDUSTRY_DIR=/app/industries
+      - GLOBEX_CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://localhost
+    env_file:
+      - path: ../.env
+        required: false
+    volumes:
+      - globex-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: python main.py serve
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      - GLOBEX_LLM_MODE=${GLOBEX_LLM_MODE:-mock}
+      - GLOBEX_REDIS_URL=redis://redis:6379/0
+      - GLOBEX_DATA_DIR=/app/data
+      - GLOBEX_DB_URL=sqlite+aiosqlite:////app/data/globex.db
+      - GLOBEX_DB_AUTO_MIGRATE=false
+    env_file:
+      - path: ../.env
+        required: false
+    volumes:
+      - globex-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    command: python -m app.worker
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # 一次性数据库迁移（可选）：docker compose --profile migrate run --rm migrate
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      - GLOBEX_DATA_DIR=/app/data
+      - GLOBEX_DB_URL=sqlite+aiosqlite:////app/data/globex.db
+    volumes:
+      - globex-data:/app/data
+    command: python main.py migrate
+
+  # CI / 本地容器化测试：docker compose --profile test run --rm test
+  test:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      - GLOBEX_LLM_MODE=mock
+      - GLOBEX_EMBEDDING_MODE=mock
+      - GLOBEX_ASR_MODE=mock
+      - GLOBEX_FFMPEG_MODE=mock
+      - GLOBEX_AUTH_MODE=dev
+      - GLOBEX_DATA_DIR=/tmp/globex-test
+      - GLOBEX_DB_URL=sqlite+aiosqlite:////tmp/globex-test/test.db
+      - GLOBEX_EVAL_BASELINE_AUTO_SAVE=false
+      - PYTHONIOENCODING=utf-8
+    command: pytest -v --tb=short
+
+volumes:
+  globex-data:
+  redis-data:

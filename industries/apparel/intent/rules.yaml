@@ -1,0 +1,38 @@
+category_triggers:
+  服装: apparel
+  T恤: apparel
+  夹克: apparel
+material_rules:
+  - trigger: 不要化纤
+    avoid: [化纤]
+  - trigger: 不要劣质化纤
+    avoid: [化纤]
+tag_synonyms:
+  透气: 透气
+  舒适: 舒适
+durable_keywords:
+  - 透气
+  - 舒适
+durable_tags:
+  - 透气
+  - 舒适
+parallel_keywords:
+  - 淘宝
+  - taobao
+  - tmall
+  - 京东
+  - 多平台
+trade_keywords:
+  - 下单
+  - 购买
+  - 订单
+  - 取消订单
+deep_keywords:
+  - 对比
+  - 详细分析
+  - 全面调研
+fork_parallel_min_hits: 2
+task_dispatch_keywords:
+  - 淘宝
+  - taobao
+  - 多平台

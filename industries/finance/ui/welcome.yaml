@@ -1,0 +1,9 @@
+welcome_title: Globex 金融助手
+welcome_message: 你好！我是 Globex 金融产品助手，可帮你检索理财、信用卡、保险等产品（理财有风险，投资需谨慎）。
+assistant_avatar: $
+platform_title: Globex Finance Platform
+cli_title: Globex Finance Concierge
+quick_questions:
+  - 帮我找1000元以内的稳健型理财产品
+  - 根据我之前的偏好，推荐金融产品
+  - 推荐一款百万医疗险
