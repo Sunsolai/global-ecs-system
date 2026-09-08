@@ -31,10 +31,11 @@ app/
 ├── composition.py          # 依赖注入容器
 └── cli.py                  # chat / serve / eval / migrate
 
-frontend/                   # React 控制台：Chat / Console / Orders / Cart / Login
+frontend/                   # React 控制台：Chat / Console / Eval / Orders / Cart / Login
 industries/                 # 行业配置包：travel_gear / apparel / medical / finance
-tests/                      # pytest 单测 + 集成 + eval 5/5
+tests/                      # pytest 43 项（unit + integration + eval）
 docker/                     # Compose 开发与生产编排
+eval/                       # Harness 用例：cases.yaml + contexts/ + rubrics/ + golden/
 ```
 
 ## 快速开始
@@ -47,10 +48,12 @@ $env:PYTHONIOENCODING="utf-8"
 # 对话
 python main.py chat "帮我找一套300元以内、抗造耐摔、不要塑料的旅行装备"
 
-# 评测（5/5）
-python main.py eval
+# 评测（Harness）
+python main.py eval                      # full 套件（23 条）
+python main.py eval --advisory-only      # 仅 advisory（快速 gate）
+python main.py eval --suite smoke        # smoke 14 条
 
-# 测试（28 项）
+# 测试（43 项）
 pytest -v
 
 # API 服务
@@ -75,7 +78,8 @@ npm run dev
 |------|------|------|
 | 登录 | `/login` | JWT 鉴权（dev 模式可跳过） |
 | 聊天 | `/chat` | 商品咨询 + ToolTrace + 商品卡片 |
-| 控制台 | `/console` | 健康度、mock/live 比例、成本分摊、上下文元数据 |
+| 控制台 | `/console` | 健康度、mock/live 比例、成本分摊、评测摘要 |
+| 评测中心 | `/console/eval` | 触发 smoke/full/advisory/industry、趋势、用例明细、任务历史 |
 | 订单 | `/orders` | 订单中心 |
 | 购物车 | `/cart` | 加购/结账 |
 
@@ -91,6 +95,23 @@ GLOBEX_LLM_API_KEY=           # 空 Key 时 auto 降级 mock
 ```
 
 无 API Key 可完整跑通演示、评测与 pytest。
+
+## Harness 企业级评测
+
+内置评测底座 `app/infra/harness/`，支持多上下文契约测试、分层回归基线、异步 EvalJob 与 Finetune 发布门禁。
+
+| 模式 | 用例数 | 说明 |
+|------|--------|------|
+| `smoke` | 14 | CI 快速 gate |
+| `full` | 23 | advisory 7 + 7 上下文 16 |
+| `industry` | smoke + 行业扩展 | 含 `industries/{id}/eval/contexts/` |
+
+```powershell
+python main.py eval --suite full
+curl -X POST http://localhost:8000/eval/jobs -H "Content-Type: application/json" -d "{\"suite\":\"smoke\"}"
+```
+
+详见 [docs/HARNESS.md](docs/HARNESS.md)。
 
 ## 行业配置包
 
@@ -130,10 +151,11 @@ docker compose -f docker/docker-compose.yaml --profile migrate run --rm migrate
 
 ## CI
 
-GitHub Actions（`.github/workflows/ci.yml`）：
+GitHub Actions：
 
-- **backend**：Python 3.13 + `pytest -v`
+- **backend**（`.github/workflows/ci.yml`）：Python 3.13 + `pytest -v` + advisory smoke gate
 - **frontend**：Node 20 + `npm ci && npm run build`
+- **eval nightly**（`.github/workflows/eval-nightly.yml`）：full 套件 + 报告 artifact
 
 ## 文档
 
@@ -141,6 +163,7 @@ GitHub Actions（`.github/workflows/ci.yml`）：
 |------|------|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层设计、四大闭环、目录结构 |
 | [docs/API.md](docs/API.md) | REST / WebSocket 端点速查 |
+| [docs/HARNESS.md](docs/HARNESS.md) | Harness 评测平台（suite/基线/Job/门禁） |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 本地 / Docker / 生产部署 |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | 故障排查手册 |
 | [docs/AI_Agent_Interview_QA.md](docs/AI_Agent_Interview_QA.md) | 面试问答（架构考点） |
@@ -148,6 +171,15 @@ GitHub Actions（`.github/workflows/ci.yml`）：
 ## 配置
 
 完整变量见 [.env.example](.env.example)，前缀均为 `GLOBEX_`。
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `GLOBEX_EVAL_SUITE` | `full` | `smoke` / `full` / `industry` |
+| `GLOBEX_EVAL_PARALLELISM` | `4` | 契约用例并行度（advisory 串行） |
+| `GLOBEX_EVAL_JOB_ASYNC` | `true` | `/eval/run` 异步返回 job_id |
+| `GLOBEX_EVAL_GATE_ENABLED` | `true` | Finetune 完成后 Harness 门禁 |
+| `GLOBEX_EVAL_GATE_SUITE` | `smoke` | 门禁使用的套件 |
+| `GLOBEX_EVAL_BULK_ENABLED` | `false` | 启用 `eval/bulk/*.jsonl` 导入 |
 
 ## 许可证
 

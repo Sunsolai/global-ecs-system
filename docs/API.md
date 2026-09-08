@@ -160,22 +160,67 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 ## 11. Harness 评测（eval）
 
+> 完整说明见 [HARNESS.md](HARNESS.md)
+
+### 11.1 触发评测
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/eval/run` | 批量运行 eval/cases.yaml |
+| POST | `/eval/run` | 跑当前 suite（async 时返回 job_id） |
+| POST | `/eval/run/suite` | 显式跑全套件 |
+| POST | `/eval/run/advisory` | 仅 advisory（同步） |
+| POST | `/eval/batch` | 批量评测，支持 `case_ids` / `suite_mode` |
+| POST | `/eval/jobs` | 创建异步 EvalJob |
+| GET | `/eval/jobs` | 任务列表 `?limit=20` |
+| GET | `/eval/jobs/{id}` | 任务详情（含 report） |
+
+**POST /eval/jobs 请求体**
+
+```json
+{
+  "suite": "full",
+  "async_run": true,
+  "save_report": true,
+  "compare_baseline": true
+}
+```
+
+### 11.2 报告与基线
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
 | GET | `/eval/reports/latest` | 最近评测报告 |
+| GET | `/eval/reports` | 历史报告摘要 |
+| GET | `/eval/reports/{run_id}` | 指定 run 报告 |
+| GET | `/eval/baseline?scope=global` | 读取基线（scope 可为 context 名） |
+| POST | `/eval/baseline` | 固化基线 `{ "scope": "global", "run_id": null }` |
+| GET | `/eval/trend` | 最新报告 vs 基线趋势 |
 
-CLI 等价：
+### 11.3 Finetune 门禁
 
-- `python main.py eval` — 全套件（advisory 5 + 7 上下文，共 14 条）
-- `python main.py eval --advisory-only` — 仅 advisory 5 条
-- `POST /eval/run` / `POST /eval/run/suite` — 全套件 API
-- `POST /eval/run/advisory` — 仅 advisory API
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/finetune/jobs` | 提交微调（完成后自动 Harness 门禁） |
+| POST | `/finetune/jobs/{id}/eval-gate` | 手动重跑门禁 |
+
+### 11.4 CLI 与用例
+
+| 命令 | 说明 |
+|------|------|
+| `python main.py eval` | full 套件（23 条） |
+| `python main.py eval --advisory-only` | 仅 advisory |
+| `python main.py eval --suite smoke` | smoke 14 条 |
+| `python main.py eval --suite industry` | smoke + 行业扩展 |
 
 用例文件：
 
-- `eval/cases.yaml` — advisory 商品咨询
-- `eval/contexts/*.yaml` — 其余 7 个上下文（creative / assessment / sdd / videoclip / dataplatform / knowledge / finetune）
+- `eval/cases.yaml` — advisory
+- `eval/contexts/*.yaml` — 7 个上下文
+- `eval/rubrics/*.yaml` — 分上下文 Judge rubric
+- `industries/{id}/eval/contexts/*.yaml` — 行业扩展（industry 模式）
+- `eval/bulk/*.jsonl` — 批量导入（`GLOBEX_EVAL_BULK_ENABLED=true`）
+
+Suite 模式由 `GLOBEX_EVAL_SUITE=smoke|full|industry` 控制。
 
 ---
 
@@ -200,13 +245,20 @@ CLI 等价：
 
 ```json
 {
-  "platform": { "llm_mode": "mock", "asr_mode": "mock", "industry_id": "travel_gear" },
+  "platform": { "llm_mode": "mock", "eval_suite": "full", "industry_id": "travel_gear" },
   "health": { "status": "ok", "database": "ok" },
   "llm_usage_ratio": { "creative": { "mock": 3, "live": 0, "live_pct": 0 } },
-  "cost_by_tenant": {},
-  "contexts": [{ "name": "creative", "llm_wired": true, "live_features": ["copy"] }]
+  "eval_summary": {
+    "pass_rate": 100.0,
+    "total": 23,
+    "suite_mode": "full",
+    "regression": { "regressed": false, "delta_pass_rate": 0.0 }
+  },
+  "contexts": [{ "name": "creative", "llm_wired": true }]
 }
 ```
+
+前端评测中心：`/console/eval`（触发评测、趋势、用例明细、任务历史）。
 
 ---
 

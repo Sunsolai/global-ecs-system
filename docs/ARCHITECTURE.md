@@ -95,7 +95,7 @@ global_ecs_system/
 │   │   ├── cache/                 # Redis / 内存双模
 │   │   ├── embedding/             # 三塔编码
 │   │   ├── governance/            # 限流/重试/熔断/配额
-│   │   ├── harness/               # 评测 runner + API
+│   │   ├── harness/               # 评测：runner/suite/job/gate/rubric
 │   │   ├── industry/              # 行业配置包加载
 │   │   ├── llm/                   # LLM 客户端 + context_bridge
 │   │   ├── observability/         # 日志/指标/成本/Prometheus
@@ -123,7 +123,11 @@ global_ecs_system/
 ├── industries/                    # 四行业配置包
 ├── frontend/                      # React 全栈控制台
 ├── tests/                         # pytest
-├── eval/cases.yaml                # 5 条回归用例
+├── eval/                          # Harness 用例与 rubric
+│   ├── cases.yaml
+│   ├── contexts/
+│   ├── rubrics/
+│   └── golden/
 ├── migrations/                    # Alembic
 └── docker/                        # Compose 编排
 ```
@@ -150,11 +154,28 @@ global_ecs_system/
 - MetricsCollector：计数器 + 耗时 + Token 成本
 - `/metrics` JSON 快照 + `/metrics/prometheus` 文本导出
 
-### Harness 评测
+### Harness 评测（企业级）
 
-- 规则断言（must_call_tool / must_contain / grounding）
-- LLM-as-Judge（mock/live）
-- 回归基线与趋势对比（`data/eval_baselines/`）
+位于 `app/infra/harness/`，详见 [HARNESS.md](HARNESS.md)。
+
+| 组件 | 职责 |
+|------|------|
+| `EvalRunner` | advisory Orchestrator + 7 上下文 ASGI 契约测试 |
+| `suite_loader` + `schema` | 用例合并、校验、smoke/full/industry 过滤 |
+| `BaselineStore` | 分层基线（global + per-context）与趋势对比 |
+| `EvalJobStore` | 异步任务持久化（`data/eval_jobs/`） |
+| `eval_gate` | Finetune 完成后 Harness 发布门禁 |
+| `RubricRegistry` | 分上下文 Judge rubric 与 mock 权重 |
+| `GroundingChecker` | advisory 检索 grounding + API 响应 grounding |
+| `LLMJudge` | mock/live 双实现裁判 |
+
+**用例规模**：smoke 14 / full 23 / industry = smoke + 行业扩展。
+
+**执行路径**：
+- advisory（纯 query）→ `Container.orchestrator`
+- 其余上下文 → `ContextCaseRunner`（httpx ASGI 多步 API）
+
+**存储**：`data/eval_reports/`、`data/eval_baselines/`、`data/eval_jobs/`
 
 ---
 
@@ -194,8 +215,9 @@ industries/travel_gear/
 |------|------|------|
 | 单元测试 | `tests/unit/` | Context、Config、Metrics |
 | 集成测试 | `tests/integration/` | Health、Chat、Cart、Console、P3 上下文 |
-| 评测测试 | `tests/eval/` | eval/cases.yaml 5/5 |
-| CI | `.github/workflows/ci.yml` | pytest + frontend build |
+| 评测测试 | `tests/eval/` | smoke/full/industry suite（17 项） |
+| CI | `.github/workflows/ci.yml` | pytest 43 项 + advisory smoke gate |
+| Nightly | `.github/workflows/eval-nightly.yml` | full 套件 + 报告 artifact |
 
 ---
 
@@ -205,7 +227,7 @@ industries/travel_gear/
 |------|------|
 | v1.0 | Skill 架构（已移除） |
 | v2.0 | 单上下文 DDD 洋葱 + 三 Agent |
-| v3.0 | 十项目多限界上下文 + AI Infra 底座 + 行业包 + 全栈控制台 + pytest CI |
+| v3.0 | 十项目多限界上下文 + AI Infra 底座 + 行业包 + Harness 企业级评测 + EvalPage + Finetune 门禁 |
 
 ---
 

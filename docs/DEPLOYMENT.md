@@ -51,8 +51,9 @@ npm run dev                   # :5173
 ### 3.3 测试
 
 ```powershell
-pytest -v                     # 28 项
-python main.py eval           # 5/5 评测
+pytest -v                     # 43 项
+python main.py eval           # full 套件 23/23
+python main.py eval --suite smoke
 cd frontend && npm run build
 ```
 

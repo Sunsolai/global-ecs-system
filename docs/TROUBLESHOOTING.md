@@ -150,16 +150,26 @@ docker compose exec app env | grep REDIS
 ## 9. 评测与测试
 
 ```powershell
-python main.py eval          # CLI 5/5
-pytest tests/eval/ -v        # pytest 等价
+python main.py eval                    # full 23 条
+python main.py eval --advisory-only    # advisory 快速 gate
+python main.py eval --suite smoke      # smoke 14 条
+pytest tests/eval/ -v                  # eval 专项
+pytest -v                              # 全量 43 项
 ```
+
+前端评测中心：http://localhost:5173/console/eval
 
 | 检查项 | 常见失败原因 |
 |--------|-------------|
 | must_call_tool | mock 未触发对应工具 |
 | must_not_contain | 回答含禁用词 |
-| grounding | 回答无检索依据 |
-| llm_judge | 裁判分数低于阈值 |
+| grounding | 回答无检索依据 / API 缺 vector_id 等 |
+| llm_judge | 裁判分数低于阈值（仅显式 `judge_rubric` 时强制） |
+| status_code / must_have | 上下文 API 契约不满足 |
+
+Finetune 门禁：`ab_compare.gate_passed=false` 时任务状态为 `blocked`，可 `POST /finetune/jobs/{id}/eval-gate` 重跑。
+
+详见 [HARNESS.md](HARNESS.md)。
 
 ---
 
