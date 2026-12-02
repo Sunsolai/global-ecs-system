@@ -5,6 +5,7 @@ import { ResourcePage } from '../components/ResourcePage'
 import { useAuth } from '../contexts/AuthContext'
 import { useI18n } from '../contexts/I18nContext'
 import { apiFetch } from '../lib/api'
+import { pollJob } from '../lib/jobs'
 
 interface Dataset { dataset_id: string; name: string; format: string; record_count: number }
 interface Job { job_id: string; status: string; dataset_id: string }
@@ -17,6 +18,7 @@ export function FinetunePage() {
   const [datasetId, setDatasetId] = useState('')
   const [datasets, setDatasets] = useState<Dataset[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
+  const [asyncRun, setAsyncRun] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -57,17 +59,31 @@ export function FinetunePage() {
           }}
         >
           <label>数据集名称<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="resource-check">
+            <input type="checkbox" checked={asyncRun} onChange={(e) => setAsyncRun(e.target.checked)} />
+            {t('common.async')}
+          </label>
           <button type="submit">构建数据集</button>
           <label>数据集 ID<input value={datasetId} onChange={(e) => setDatasetId(e.target.value)} /></label>
           <button
             type="button"
             disabled={!datasetId}
             onClick={() => void (async () => {
-              const job = await apiFetch<Job>('/finetune/jobs', {
+              const job = await apiFetch<Job & { job_id?: string; finetune_job_id?: string }>('/finetune/jobs', {
                 method: 'POST',
-                body: JSON.stringify({ dataset_id: datasetId, base_model: 'qwen2.5-7b', lora_rank: 8 }),
+                body: JSON.stringify({
+                  dataset_id: datasetId,
+                  base_model: 'qwen2.5-7b',
+                  lora_rank: 8,
+                  async_run: asyncRun,
+                }),
               }, opts)
-              setNote(`任务 ${job.job_id} · ${job.status}`)
+              if (job.finetune_job_id && job.status === 'pending' && job.job_id) {
+                const queued = await pollJob(job.job_id, opts)
+                setNote(`微调 ${queued.status}`)
+              } else {
+                setNote(`任务 ${job.job_id} · ${job.status}`)
+              }
               await load()
             })()}
           >

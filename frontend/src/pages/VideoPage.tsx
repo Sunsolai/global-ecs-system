@@ -5,6 +5,7 @@ import { ResourcePage } from '../components/ResourcePage'
 import { useAuth } from '../contexts/AuthContext'
 import { useI18n } from '../contexts/I18nContext'
 import { apiFetch } from '../lib/api'
+import { pollJob } from '../lib/jobs'
 
 interface ProjectRow {
   project_id: string
@@ -23,6 +24,7 @@ export function VideoPage() {
   const [platform, setPlatform] = useState('douyin')
   const [projectId, setProjectId] = useState('')
   const [projects, setProjects] = useState<ProjectRow[]>([])
+  const [asyncRun, setAsyncRun] = useState(false)
   const [detail, setDetail] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -45,12 +47,17 @@ export function VideoPage() {
             void (async () => {
               setError(null)
               try {
-                const created = await apiFetch<{ project_id: string; status: string }>('/videoclip/projects', {
+                const created = await apiFetch<{ project_id: string; status: string; job_id?: string }>('/videoclip/projects', {
                   method: 'POST',
-                  body: JSON.stringify({ title, source_uri: sourceUri }),
+                  body: JSON.stringify({ title, source_uri: sourceUri, async_run: asyncRun }),
                 }, opts)
                 setProjectId(created.project_id)
-                setDetail(`${created.project_id} · ${created.status}`)
+                if (created.job_id && created.status === 'pending') {
+                  const job = await pollJob(created.job_id, opts)
+                  setDetail(`分析 ${job.status}`)
+                } else {
+                  setDetail(`${created.project_id} · ${created.status}`)
+                }
                 await load()
               } catch (e) {
                 setError(e instanceof Error ? e.message : 'failed')
@@ -60,6 +67,10 @@ export function VideoPage() {
         >
           <label>标题<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>源视频<input value={sourceUri} onChange={(e) => setSourceUri(e.target.value)} /></label>
+          <label className="resource-check">
+            <input type="checkbox" checked={asyncRun} onChange={(e) => setAsyncRun(e.target.checked)} />
+            {t('common.async')}
+          </label>
           <button type="submit">创建并分析</button>
           <label>
             平台
@@ -73,11 +84,17 @@ export function VideoPage() {
             type="button"
             disabled={!projectId}
             onClick={() => void (async () => {
-              const clip = await apiFetch<{ clip_id: string; output_path: string }>(`/videoclip/projects/${projectId}/clip`, {
+              const clip = await apiFetch<{ clip_id?: string; output_path?: string; job_id?: string; status?: string }>(`/videoclip/projects/${projectId}/clip`, {
                 method: 'POST',
-                body: JSON.stringify({ platform }),
+                body: JSON.stringify({ platform, async_run: asyncRun }),
               }, opts)
-              setDetail(`${clip.clip_id} · ${clip.output_path}`)
+              if (clip.job_id && clip.status === 'pending') {
+                const job = await pollJob(clip.job_id, opts)
+                const result = job.result as { clip_id?: string; output_path?: string } | undefined
+                setDetail(result?.output_path ? `${result.clip_id} · ${result.output_path}` : `切片 ${job.status}`)
+              } else {
+                setDetail(`${clip.clip_id} · ${clip.output_path}`)
+              }
               await load()
             })()}
           >

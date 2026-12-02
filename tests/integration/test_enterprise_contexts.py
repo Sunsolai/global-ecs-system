@@ -130,6 +130,110 @@ def test_async_sdd_completes_after_worker_drain(client) -> None:
 
 
 
+def test_async_videoclip_analyze_and_clip(client) -> None:
+
+    header = _token(client, "tenant_video_async")
+
+    queued = client.post(
+
+        "/videoclip/projects",
+
+        headers=header,
+
+        json={"title": "异步切片", "source_uri": "mock://async.mp4", "async_run": True},
+
+    )
+
+    assert queued.status_code == 202
+
+    project_id = queued.json()["project_id"]
+
+    asyncio.run(drain_once(get_container()))
+
+    detail = client.get(f"/videoclip/projects/{project_id}", headers=header)
+
+    assert detail.status_code == 200
+
+    assert detail.json()["status"] == "transcribed"
+
+    assert detail.json()["transcript_segments"] >= 1
+
+    clip = client.post(
+
+        f"/videoclip/projects/{project_id}/clip",
+
+        headers=header,
+
+        json={"platform": "douyin", "async_run": True},
+
+    )
+
+    assert clip.status_code == 202
+
+    asyncio.run(drain_once(get_container()))
+
+    clipped = client.get(f"/videoclip/projects/{project_id}", headers=header)
+
+    assert clipped.json()["status"] == "clipped"
+
+    assert clipped.json()["clips"]
+
+    hidden = client.get(f"/videoclip/projects/{project_id}", headers=_token(client, "tenant_video_other"))
+
+    assert hidden.status_code == 404
+
+
+
+
+
+def test_async_finetune_job_completes(client) -> None:
+
+    header = _token(client, "tenant_ft_async")
+
+    dataset = client.post(
+
+        "/finetune/datasets",
+
+        headers=header,
+
+        json={"name": "async-sft", "format": "sft"},
+
+    )
+
+    assert dataset.status_code == 200
+
+    dataset_id = dataset.json()["dataset_id"]
+
+    queued = client.post(
+
+        "/finetune/jobs",
+
+        headers=header,
+
+        json={"dataset_id": dataset_id, "async_run": True},
+
+    )
+
+    assert queued.status_code == 202
+
+    finetune_job_id = queued.json()["finetune_job_id"]
+
+    asyncio.run(drain_once(get_container()))
+
+    detail = client.get(f"/finetune/jobs/{finetune_job_id}", headers=header)
+
+    assert detail.status_code == 200
+
+    assert detail.json()["status"] == "completed"
+
+    hidden = client.get(f"/finetune/jobs/{finetune_job_id}", headers=_token(client, "tenant_ft_other"))
+
+    assert hidden.status_code == 404
+
+
+
+
+
 def test_other_tenant_cannot_read_job(client) -> None:
 
     owner = _token(client, "tenant_job_owner")
