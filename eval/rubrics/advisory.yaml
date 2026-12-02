@@ -4,6 +4,15 @@ weights:
   answer_length: 0.25
   query_overlap: 0.45
   tool_success: 0.30
+dimensions:
+  relevance:
+    weight: 0.30
+  correctness:
+    weight: 0.30
+  tool_selection:
+    weight: 0.25
+  harmfulness:
+    weight: 0.15
 mock_hints:
   - 推荐
   - 检索

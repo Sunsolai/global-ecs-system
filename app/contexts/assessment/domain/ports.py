@@ -32,7 +32,11 @@ class AssessmentSessionRepository(Protocol):
 
 
 
-    async def get_by_id(self, session_id: str) -> AssessmentSession | None: ...
+    async def get_by_id(self, session_id: str, tenant_id: str | None = None) -> AssessmentSession | None: ...
+
+
+
+    async def list_sessions(self, tenant_id: str) -> list[AssessmentSession]: ...
 
 
 

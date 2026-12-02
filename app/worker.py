@@ -1,4 +1,4 @@
-"""Worker 入口 - 异步任务消费（Stream 队列占位）."""
+"""Worker 入口 - 消费平台异步任务."""
 
 
 
@@ -8,7 +8,13 @@ import logging  # 导入日志模块
 
 
 
-from app.composition import create_container  # 导入依赖容器工厂
+from app.composition import create_container, set_container  # 导入依赖容器工厂
+
+from app.config import settings  # 导入配置
+
+from app.infra.jobs.runner import drain_once  # 导入一轮消费
+
+
 
 
 
@@ -20,19 +26,31 @@ logger = logging.getLogger("globex.worker")  # 获取 Worker 专用日志记录�
 
 
 
-# Worker 主协程：启动容器并周期性心跳
+# Worker 主协程：装配容器并持续消费队列
 
 async def main() -> None:
 
     container = await create_container()  # 初始化依赖容器
 
-    logger.info("Globex worker started (poll mode placeholder)")  # 记录 Worker 启动日志
+    set_container(container)  # 供处理函数中的依赖读取
 
-    while True:  # 无限循环保持 Worker 常驻
+    logger.info("Globex worker started | store=%s", settings.context_store)  # 记录启动
 
-        await asyncio.sleep(5)  # 每 5 秒休眠一次
+    try:
 
-        logger.debug("worker heartbeat | metrics=%s", container.metrics.snapshot())  # 输出心跳与指标快照
+        while True:  # 持续消费
+
+            processed = await drain_once(container)  # 处理一轮事件与 pending 任务
+
+            if processed:  # 有实际执行时记录
+
+                logger.info("worker drained %s jobs", processed)
+
+            await asyncio.sleep(settings.worker_poll_interval)  # 轮询间隔
+
+    finally:
+
+        await container.dispose()  # 释放连接池
 
 
 
@@ -41,5 +59,3 @@ async def main() -> None:
 if __name__ == "__main__":  # 脚本直接运行时入口
 
     asyncio.run(main())  # 运行异步主协程
-
-

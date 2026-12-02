@@ -777,6 +777,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  flex: 1;
+  overflow: auto;
 }
 
 .platform-nav__link {
@@ -1145,5 +1147,114 @@ body {
   .chat-sidepanels {
     border-left: none;
     border-top: 1px solid var(--border);
+  }
+}
+
+.resource-page {
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+.resource-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.resource-form,
+.resource-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.resource-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.resource-form input,
+.resource-form textarea,
+.resource-form select,
+.resource-toolbar select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+}
+
+.resource-form button,
+.resource-panel button,
+.resource-toolbar button,
+.resource-actions button {
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+}
+
+.resource-form button:disabled,
+.resource-panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.resource-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.resource-toolbar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.resource-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.resource-note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 0.4rem 0.3rem;
+  vertical-align: top;
+}
+
+.stage-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .resource-grid {
+    grid-template-columns: 1fr;
   }
 }

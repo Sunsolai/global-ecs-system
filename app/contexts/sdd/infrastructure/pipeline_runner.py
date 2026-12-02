@@ -138,6 +138,8 @@ def _run_to_dict(run: SddRun) -> dict:
 
         "completed_at": run.completed_at,
 
+        "tenant_id": run.tenant_id,
+
     }
 
 
@@ -159,6 +161,8 @@ def _run_from_dict(data: dict) -> SddRun:
         created_at=data.get("created_at", ""),
 
         completed_at=data.get("completed_at"),
+
+        tenant_id=data.get("tenant_id", "default"),
 
     )
 
@@ -220,7 +224,7 @@ class JsonSddRunRepository:
 
 
 
-    async def get_by_id(self, run_id: str) -> SddRun | None:
+    async def get_by_id(self, run_id: str, tenant_id: str | None = None) -> SddRun | None:
 
         path = self._root / f"{run_id}.json"  # 目标文件
 
@@ -228,4 +232,26 @@ class JsonSddRunRepository:
 
             return None  # 不存在
 
-        return _run_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+        run = _run_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+        if tenant_id is not None and run.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return run
+
+
+
+    async def list_runs(self, tenant_id: str) -> list[SddRun]:
+
+        runs: list[SddRun] = []  # 结果
+
+        for path in sorted(self._root.glob("*.json")):  # 遍历运行文件
+
+            run = _run_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+            if run.tenant_id == tenant_id:  # 仅本租户
+
+                runs.append(run)
+
+        return runs

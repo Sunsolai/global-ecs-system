@@ -36,9 +36,17 @@ class StartRunUseCase:
 
 
 
-    async def execute(self, spec_text: str) -> SddRun:
+    async def execute(self, spec_text: str, tenant_id: str = "default", defer: bool = False) -> SddRun:
 
-        run = SddRun(id=str(uuid.uuid4()), spec_text=spec_text)  # 构造运行
+        run = SddRun(id=str(uuid.uuid4()), spec_text=spec_text, tenant_id=tenant_id)  # 构造运行
+
+        if defer:  # 异步路径只保存待执行运行
+
+            run.status = RunStatus.PENDING
+
+            await self._repo.save(run)
+
+            return run
 
         run.status = RunStatus.RUNNING  # 标记运行中
 
@@ -47,6 +55,32 @@ class StartRunUseCase:
         await self._repo.save(run)  # 持久化
 
         return run  # 返回实体
+
+
+
+    async def resume(self, run_id: str, tenant_id: str) -> SddRun:
+
+        run = await self._repo.get_by_id(run_id, tenant_id=tenant_id)  # 加载运行
+
+        if run is None:
+
+            raise ValueError(f"运行不存在: {run_id}")
+
+        if run.status == RunStatus.COMPLETED:  # 已完成不重复执行
+
+            return run
+
+        if run.status == RunStatus.FAILED:  # 失败重试前清空阶段，避免重复追加
+
+            run.stage_results.clear()
+
+        run.status = RunStatus.RUNNING  # 标记运行中
+
+        run = await self._runner.execute(run)  # 执行流水线
+
+        await self._repo.save(run)  # 持久化
+
+        return run
 
 
 
@@ -70,9 +104,9 @@ class GetRunUseCase:
 
 
 
-    async def execute(self, run_id: str) -> SddRun:
+    async def execute(self, run_id: str, tenant_id: str | None = None) -> SddRun:
 
-        run = await self._repo.get_by_id(run_id)  # 加载运行
+        run = await self._repo.get_by_id(run_id, tenant_id=tenant_id)  # 加载运行
 
         if run is None:
 

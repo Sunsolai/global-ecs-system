@@ -62,20 +62,45 @@ def load_advisory_cases(cases_path: Path) -> list[dict[str, Any]]:
     return _load_yaml_cases(cases_path, "advisory")
 
 
+def default_golden_dir() -> Path:
+    return Path(__file__).resolve().parents[3] / "eval" / "golden"
+
+
+def load_golden_cases(golden_dir: Path | None = None) -> list[dict[str, Any]]:
+    """加载 eval/golden/*.yaml 校准用例."""
+    root = golden_dir or default_golden_dir()
+    cases: list[dict[str, Any]] = []
+    if not root.is_dir():
+        return cases
+    for path in sorted(root.glob("*.yaml")):
+        loaded = _load_yaml_cases(path, path.stem)
+        for case in loaded:
+            case.setdefault("tags", [])
+            if "golden" not in case["tags"]:
+                case["tags"] = [*case["tags"], "golden"]
+        cases.extend(loaded)
+    return cases
+
+
 def load_suite_cases(
     advisory_path: Path | None = None,
     *,
     mode: str | None = None,
 ) -> list[dict[str, Any]]:
-    """合并 advisory + 7 上下文 (+ 可选行业扩展) 并按 suite 模式过滤."""
+    """合并 advisory + 7 上下文 (+ 可选行业扩展 / golden) 并按 suite 模式过滤."""
     from app.infra.harness.runner import default_cases_path
 
     path = advisory_path or default_cases_path()
+    suite_mode = mode or settings.eval_suite
     merged: list[dict[str, Any]] = []
+
+    if suite_mode == "golden":
+        merged.extend(load_golden_cases())
+        return filter_by_suite_mode(merged, suite_mode)
+
     merged.extend(load_advisory_cases(path))
     merged.extend(load_context_cases())
 
-    suite_mode = mode or settings.eval_suite
     if suite_mode == "industry":
         merged.extend(load_industry_context_cases())
 

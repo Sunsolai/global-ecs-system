@@ -40,6 +40,8 @@ from app.contexts.videoclip.presentation.api import router as videoclip_router  
 
 from app.infra.harness.api import router as harness_router  # 导入 Harness 评测底座路由
 
+from app.infra.jobs.api import router as jobs_router  # 导入平台任务路由
+
 from app.infra.observability.prometheus import render_prometheus  # 导入 Prometheus 渲染
 
 from app.infra.security.routes import router as auth_router  # 导入鉴权路由
@@ -139,6 +141,8 @@ app.include_router(finetune_router)  # 挂载 ⑦ 模型微调路由
 app.include_router(sdd_router)  # 挂载 ⑧ SDD 路由
 
 app.include_router(harness_router)  # 挂载 ⑨ Harness 评测底座路由
+
+app.include_router(jobs_router)  # 挂载平台异步任务查询
 
 app.include_router(auth_router)  # 挂载鉴权路由
 

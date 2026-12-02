@@ -2,13 +2,15 @@
 
 
 
+from fastapi import APIRouter, Depends, HTTPException, Query  # 导入路由与异常
 
-
-from fastapi import APIRouter, HTTPException, Query  # 导入路由与异常
+from fastapi.responses import JSONResponse  # 导入 JSON 响应
 
 from pydantic import BaseModel, Field  # 导入请求模型
 
 
+
+from app.composition import Container, get_container  # 导入依赖容器
 
 from app.contexts.knowledge.application.usecases import (  # 导入应用用例
 
@@ -22,15 +24,15 @@ from app.contexts.knowledge.application.usecases import (  # 导入应用用例
 
 )
 
-from app.contexts.knowledge.infrastructure.file_store import JsonFileAssetRepository  # 导入仓储实现
+from app.infra.context import RequestContext  # 导入请求上下文
+
+from app.infra.security.dependencies import get_auth_context  # 导入鉴权
 
 
 
 
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])  # 知识平台路由器
-
-_repo = JsonFileAssetRepository()  # 模块级仓储单例
 
 
 
@@ -84,7 +86,7 @@ class AssetResponse(BaseModel):
 
 def _to_response(asset) -> AssetResponse:
 
-    return AssetResponse(  # 构造响应
+    return AssetResponse(
 
         id=asset.id,
 
@@ -116,13 +118,21 @@ def _to_response(asset) -> AssetResponse:
 
 @router.post("/assets", response_model=AssetResponse)
 
-async def create_asset(req: CreateAssetRequest):
+async def create_asset(
 
-    usecase = CreateAssetUseCase(_repo)  # 构造用例
+    req: CreateAssetRequest,
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    usecase = CreateAssetUseCase(container.bundle.knowledge)  # 构造用例
 
     try:
 
-        asset = await usecase.execute(  # 执行创建
+        asset = await usecase.execute(
 
             title=req.title,
 
@@ -131,6 +141,8 @@ async def create_asset(req: CreateAssetRequest):
             content_uri=req.content_uri,
 
             metadata=req.metadata,
+
+            tenant_id=auth_ctx.tenant_id,
 
         )
 
@@ -148,13 +160,21 @@ async def create_asset(req: CreateAssetRequest):
 
 @router.get("/assets", response_model=list[AssetResponse])
 
-async def list_assets(modality: str | None = Query(default=None)):
+async def list_assets(
 
-    usecase = ListAssetsUseCase(_repo)  # 构造用例
+    modality: str | None = Query(default=None),
 
-    assets = await usecase.execute(modality=modality)  # 执行查询
+    auth_ctx: RequestContext = Depends(get_auth_context),
 
-    return [_to_response(a) for a in assets]  # 批量转换
+    container: Container = Depends(get_container),
+
+):
+
+    usecase = ListAssetsUseCase(container.bundle.knowledge)  # 构造用例
+
+    assets = await usecase.execute(modality=modality, tenant_id=auth_ctx.tenant_id)  # 执行查询
+
+    return [_to_response(item) for item in assets]  # 批量转换
 
 
 
@@ -164,13 +184,21 @@ async def list_assets(modality: str | None = Query(default=None)):
 
 @router.post("/assets/{asset_id}/approve", response_model=AssetResponse)
 
-async def approve_asset(asset_id: str):
+async def approve_asset(
 
-    usecase = ApproveAssetUseCase(_repo)  # 构造用例
+    asset_id: str,
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    usecase = ApproveAssetUseCase(container.bundle.knowledge)  # 构造用例
 
     try:
 
-        asset = await usecase.execute(asset_id)  # 执行审核
+        asset = await usecase.execute(asset_id, tenant_id=auth_ctx.tenant_id)  # 执行审核
 
     except ValueError as exc:
 
@@ -182,17 +210,45 @@ async def approve_asset(asset_id: str):
 
 
 
-# 模拟向量化
+# 向量化。async_run 使用查询参数，避免空 POST 被要求必须带 JSON
 
-@router.post("/assets/{asset_id}/vectorize", response_model=AssetResponse)
+@router.post("/assets/{asset_id}/vectorize")
 
-async def vectorize_asset(asset_id: str):
+async def vectorize_asset(
 
-    usecase = VectorizeAssetUseCase(_repo)  # 构造用例
+    asset_id: str,
+
+    async_run: bool = Query(default=False),
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    if async_run:  # 异步入队，资产保持已审核直到 Worker 执行
+
+        job = await container.bundle.jobs.enqueue(
+
+            tenant_id=auth_ctx.tenant_id,
+
+            topic="knowledge.vectorize",
+
+            payload={"asset_id": asset_id},
+
+            resource_id=asset_id,
+
+            event_bus=container.event_bus,
+
+        )
+
+        return JSONResponse(status_code=202, content={"job_id": job.id, "status": job.status, "id": asset_id})
+
+    usecase = VectorizeAssetUseCase(container.bundle.knowledge)  # 构造用例
 
     try:
 
-        asset = await usecase.execute(asset_id)  # 执行向量化
+        asset = await usecase.execute(asset_id, tenant_id=auth_ctx.tenant_id)  # 执行向量化
 
     except ValueError as exc:
 

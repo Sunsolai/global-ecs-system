@@ -64,6 +64,8 @@ from app.infra.industry import IndustryPackage, load_industry, set_active_indust
 
 from app.contexts.advisory.domain.tariff import configure_tariff  # 导入关税配置
 
+from app.contexts.bundle import ContextBundle, build_context_bundle  # 导入限界上下文装配
+
 from app.infra.embedding.encoder import TripleTowerEncoder  # 导入三塔编码器
 
 from app.infra.rag.engine import RagEngine  # 导入通用 RAG 引擎
@@ -119,6 +121,8 @@ class Container:
     cart_uc: CartUseCases  # 购物车用例
 
     checkout_uc: CheckoutUseCase  # 结账用例
+
+    bundle: ContextBundle  # 各限界上下文仓储与平台任务
 
 
 
@@ -201,6 +205,8 @@ async def create_container() -> Container:
     carts_repo = SqlCartRepository(db)  # 创建购物车仓储
 
     sessions_repo = SqlSessionRepository(db)  # 创建会话仓储
+
+    bundle = build_context_bundle(db)  # 装配其余限界上下文仓储与平台任务
 
 
 
@@ -343,6 +349,8 @@ async def create_container() -> Container:
         cart_uc=cart_uc,
 
         checkout_uc=checkout_uc,
+
+        bundle=bundle,
 
     )
 

@@ -2,8 +2,6 @@
 
 
 
-
-
 from fastapi import APIRouter, Depends  # 导入路由与依赖
 
 from pydantic import BaseModel, Field  # 导入请求模型
@@ -12,11 +10,15 @@ from pydantic import BaseModel, Field  # 导入请求模型
 
 from app.composition import Container, get_container  # 导入依赖容器
 
+from app.config import settings  # 导入配置
+
 from app.contexts.creative.application.usecases import ComplianceCheckUseCase, GenerateCopyUseCase  # 导入用例
 
 from app.contexts.creative.infrastructure.factory import build_compliance_checker, build_copy_generator  # 导入工厂
 
-from app.config import settings  # 导入配置
+from app.infra.context import RequestContext  # 导入请求上下文
+
+from app.infra.security.dependencies import get_auth_context  # 导入鉴权
 
 
 
@@ -60,11 +62,19 @@ class ComplianceRequest(BaseModel):
 
 @router.post("/generate")
 
-async def generate_copy(req: GenerateRequest, container: Container = Depends(get_container)):
+async def generate_copy(
+
+    req: GenerateRequest,
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
 
     generator = build_copy_generator(container.llm, container.metrics)  # mock/live 工厂
 
-    usecase = GenerateCopyUseCase(generator)
+    usecase = GenerateCopyUseCase(generator, container.bundle.creative)  # 生成并落库
 
     result = await usecase.execute(
 
@@ -75,6 +85,8 @@ async def generate_copy(req: GenerateRequest, container: Container = Depends(get
         brand_tone=req.brand_tone,
 
         keywords=req.keywords,
+
+        tenant_id=auth_ctx.tenant_id,
 
     )
 
@@ -90,11 +102,61 @@ async def generate_copy(req: GenerateRequest, container: Container = Depends(get
 
         "variants": [
 
-            {"variant_id": v.variant_id, "text": v.text, "template": v.template.value}
+            {"variant_id": item.variant_id, "text": item.text, "template": item.template.value}
 
-            for v in result.variants
+            for item in result.variants
 
         ],
+
+    }
+
+
+
+
+
+# 文案历史
+
+@router.get("/copies")
+
+async def list_copies(
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    copies = await container.bundle.creative.list_copies(auth_ctx.tenant_id)  # 本租户历史
+
+    return {
+
+        "copies": [
+
+            {
+
+                "request_id": item.request_id,
+
+                "product_name": item.product_name,
+
+                "template": item.template,
+
+                "brand_tone": item.brand_tone,
+
+                "created_at": item.created_at,
+
+                "variants": [
+
+                    {"variant_id": variant.variant_id, "text": variant.text, "template": variant.template.value}
+
+                    for variant in item.variants
+
+                ],
+
+            }
+
+            for item in copies
+
+        ]
 
     }
 
@@ -106,13 +168,19 @@ async def generate_copy(req: GenerateRequest, container: Container = Depends(get
 
 @router.post("/compliance-check")
 
-async def compliance_check(req: ComplianceRequest, container: Container = Depends(get_container)):
+async def compliance_check(
 
-    checker = build_compliance_checker(container.llm, container.metrics)
+    req: ComplianceRequest,
 
-    usecase = ComplianceCheckUseCase(checker)
+    container: Container = Depends(get_container),
 
-    result = await usecase.execute(req.text, brand_lexicon=req.brand_lexicon)
+):
+
+    checker = build_compliance_checker(container.llm, container.metrics)  # mock/live 工厂
+
+    usecase = ComplianceCheckUseCase(checker)  # 用例
+
+    result = await usecase.execute(req.text, brand_lexicon=req.brand_lexicon)  # 检查
 
     return {
 

@@ -42,7 +42,7 @@ class CreateSessionUseCase:
 
 
 
-    async def execute(self, *, trainee_id: str, scenario: str) -> AssessmentSession:
+    async def execute(self, *, trainee_id: str, scenario: str, tenant_id: str = "default") -> AssessmentSession:
 
         session = AssessmentSession(  # 构造会话
 
@@ -51,6 +51,8 @@ class CreateSessionUseCase:
             trainee_id=trainee_id,
 
             scenario=scenario,
+
+            tenant_id=tenant_id,
 
         )
 
@@ -94,9 +96,9 @@ class SimulateDialogueUseCase:
 
 
 
-    async def execute(self, session_id: str, trainee_response: str) -> dict:
+    async def execute(self, session_id: str, trainee_response: str, tenant_id: str = "default") -> dict:
 
-        session = await self._repo.get_by_id(session_id)  # 加载会话
+        session = await self._repo.get_by_id(session_id, tenant_id=tenant_id)  # 加载会话
 
         if session is None:
 
@@ -160,9 +162,9 @@ class GetReportUseCase:
 
 
 
-    async def execute(self, session_id: str) -> dict:
+    async def execute(self, session_id: str, tenant_id: str = "default") -> dict:
 
-        session = await self._repo.get_by_id(session_id)  # 加载会话
+        session = await self._repo.get_by_id(session_id, tenant_id=tenant_id)  # 加载会话
 
         if session is None:
 

@@ -2,35 +2,19 @@
 
 
 
-from functools import lru_cache  # 导入缓存装饰器
-
-
-
 from fastapi import APIRouter, Depends, HTTPException  # 导入路由与异常
 
-from fastapi.responses import Response  # 导入原始响应（文件下载）
+from fastapi.responses import JSONResponse, Response  # 导入响应
 
 from pydantic import BaseModel, Field  # 导入 Pydantic 模型
 
 
 
+from app.composition import Container, get_container  # 导入依赖容器
+
+from app.config import settings  # 导入配置
+
 from app.contexts.dataplatform.application.usecases.export_usecase import ExportUseCase  # 导入导出用例
-
-from app.contexts.dataplatform.application.usecases.pipeline_usecase import PipelineUseCase  # 导入管道用例
-
-from app.contexts.dataplatform.application.usecases.synthesize_usecase import SynthesizeUseCase  # 导入合成用例
-
-from app.contexts.dataplatform.domain.data_layer import DataLayer  # 导入数据分层枚举
-
-from app.contexts.dataplatform.infrastructure.file_store import (  # 导入基础设施实现
-
-    JsonFileStore,
-
-    MockDataSynthesizer,
-
-    MockQualityScorer,
-
-)
 
 from app.infra.context import RequestContext  # 导入请求上下文
 
@@ -41,30 +25,6 @@ from app.infra.security.dependencies import get_auth_context  # 导入鉴权依�
 
 
 router = APIRouter(prefix="/dataplatform", tags=["dataplatform"])  # 数据中台路由器
-
-
-
-
-
-# 懒加载本地服务（composition 未接线前的自包含工厂）
-
-@lru_cache
-
-def _services() -> tuple[PipelineUseCase, SynthesizeUseCase, ExportUseCase, JsonFileStore]:
-
-    store = JsonFileStore()  # JSON 文件存储
-
-    scorer = MockQualityScorer()  # mock 质量评分
-
-    synthesizer = MockDataSynthesizer()  # mock 合成器
-
-    pipeline = PipelineUseCase(store, store, scorer)  # 管道用例
-
-    synthesize = SynthesizeUseCase(store, store, synthesizer)  # 合成用例
-
-    export = ExportUseCase(store, store)  # 导出用例
-
-    return pipeline, synthesize, export, store  # 返回四元组
 
 
 
@@ -90,9 +50,21 @@ class IngestRequest(BaseModel):
 
 class SynthesizeRequest(BaseModel):
 
-    count: int = Field(default=100, ge=1, le=100_000)  # 生成数量，MVP 上限 10 万
+    count: int = Field(default=100, ge=1, le=100_000)  # 生成数量
 
     record_type: str = "dialogue"  # 记录类型：dialogue / product
+
+    async_run: bool = False  # 为真时只入队
+
+
+
+
+
+# 管道运行请求体
+
+class PipelineRunRequest(BaseModel):
+
+    async_run: bool = False  # 为真时只入队
 
 
 
@@ -108,15 +80,15 @@ async def ingest(
 
     auth_ctx: RequestContext = Depends(get_auth_context),
 
-):
+    container: Container = Depends(get_container),
 
-    pipeline, _, _, _ = _services()  # 获取管道用例
+):
 
     if not req.payloads:  # 空载荷
 
         raise HTTPException(status_code=400, detail="payloads 不能为空")  # 参数校验
 
-    result = await pipeline.ingest(
+    return await container.bundle.dp_pipeline.ingest(
 
         auth_ctx,
 
@@ -128,9 +100,7 @@ async def ingest(
 
         config=req.config,
 
-    )
-
-    return result  # 返回接入摘要
+    )  # 返回接入摘要
 
 
 
@@ -140,11 +110,37 @@ async def ingest(
 
 @router.post("/pipeline/run")
 
-async def run_pipeline(auth_ctx: RequestContext = Depends(get_auth_context)):
+async def run_pipeline(
 
-    pipeline, _, _, _ = _services()  # 获取管道用例
+    req: PipelineRunRequest | None = None,
 
-    return await pipeline.run_pipeline(auth_ctx)  # 执行管道
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    body = req or PipelineRunRequest()  # 允许空请求体
+
+    if body.async_run:  # 异步入队
+
+        job = await container.bundle.jobs.enqueue(
+
+            tenant_id=auth_ctx.tenant_id,
+
+            topic="dataplatform.pipeline",
+
+            payload={},
+
+            resource_id="",
+
+            event_bus=container.event_bus,
+
+        )
+
+        return JSONResponse(status_code=202, content={"job_id": job.id, "status": job.status})
+
+    return await container.bundle.dp_pipeline.run_pipeline(auth_ctx)  # 同步执行管道
 
 
 
@@ -160,11 +156,29 @@ async def synthesize(
 
     auth_ctx: RequestContext = Depends(get_auth_context),
 
+    container: Container = Depends(get_container),
+
 ):
 
-    _, synthesize_uc, _, _ = _services()  # 获取合成用例
+    if req.async_run:  # 异步入队
 
-    return await synthesize_uc.execute(
+        job = await container.bundle.jobs.enqueue(
+
+            tenant_id=auth_ctx.tenant_id,
+
+            topic="dataplatform.synthesize",
+
+            payload={"count": req.count, "record_type": req.record_type},
+
+            resource_id="",
+
+            event_bus=container.event_bus,
+
+        )
+
+        return JSONResponse(status_code=202, content={"job_id": job.id, "status": job.status})
+
+    return await container.bundle.dp_synthesize.execute(
 
         auth_ctx,
 
@@ -172,7 +186,7 @@ async def synthesize(
 
         record_type=req.record_type,
 
-    )
+    )  # 同步合成
 
 
 
@@ -188,9 +202,9 @@ async def export_layer(
 
     auth_ctx: RequestContext = Depends(get_auth_context),
 
-):
+    container: Container = Depends(get_container),
 
-    _, _, export_uc, _ = _services()  # 获取导出用例
+):
 
     try:
 
@@ -200,9 +214,7 @@ async def export_layer(
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc  # 非法层名
 
-
-
-    json_text = await export_uc.export_json(auth_ctx, data_layer)  # 导出 JSON 字符串
+    json_text = await container.bundle.dp_export.export_json(auth_ctx, data_layer)  # 导出 JSON 字符串
 
     filename = f"dataplatform_{auth_ctx.tenant_id}_{data_layer.value}.json"  # 下载文件名
 
@@ -220,13 +232,62 @@ async def export_layer(
 
 
 
-# 健康检查端点：验证 JSON 存储可写
+# 数据源列表
+
+@router.get("/sources")
+
+async def list_sources(
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    sources = await container.bundle.dp_sources.list_sources(auth_ctx.tenant_id)  # 本租户数据源
+
+    return {"sources": [item.to_dict() for item in sources]}
+
+
+
+
+
+# 分层记录列表，含 parent_id 血缘
+
+@router.get("/records")
+
+async def list_records(
+
+    layer: str = "ods",
+
+    auth_ctx: RequestContext = Depends(get_auth_context),
+
+    container: Container = Depends(get_container),
+
+):
+
+    try:
+
+        data_layer = ExportUseCase.parse_layer(layer)  # 解析层名
+
+    except ValueError as exc:
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    records = await container.bundle.dp_records.list_records(auth_ctx.tenant_id, data_layer)  # 本层记录
+
+    return {"layer": data_layer.value, "records": [item.to_dict() for item in records]}
+
+
+
+
+
+# 健康检查端点
 
 @router.get("/health")
 
-async def health():
+async def health(container: Container = Depends(get_container)):
 
-    _, _, _, store = _services()  # 获取存储
+    alive = await container.db.ping()  # 数据库探活
 
-    return await store.ping()  # 返回探活结果
-
+    return {"status": "ok" if alive else "degraded", "store": settings.context_store}

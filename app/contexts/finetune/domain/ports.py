@@ -32,7 +32,11 @@ class DatasetRepository(Protocol):
 
 
 
-    async def get_dataset(self, dataset_id: str) -> FinetuneDataset | None: ...
+    async def get_dataset(self, dataset_id: str, tenant_id: str | None = None) -> FinetuneDataset | None: ...
+
+
+
+    async def list_datasets(self, tenant_id: str) -> list[FinetuneDataset]: ...
 
 
 
@@ -56,7 +60,11 @@ class JobRepository(Protocol):
 
 
 
-    async def get_job(self, job_id: str) -> FinetuneJob | None: ...
+    async def get_job(self, job_id: str, tenant_id: str | None = None) -> FinetuneJob | None: ...
+
+
+
+    async def list_jobs(self, tenant_id: str) -> list[FinetuneJob]: ...
 
 
 

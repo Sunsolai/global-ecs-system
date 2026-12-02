@@ -132,6 +132,8 @@ class VideoProject:
 
     clips: list[ClipResult] = field(default_factory=list)  # 切片结果
 
+    tenant_id: str = "default"  # 所属租户
+
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 创建时间
 
 
@@ -149,6 +151,14 @@ class VideoProject:
         highlights: list[Highlight],
 
     ) -> None:
+
+        if self.status == ProjectStatus.TRANSCRIBED and self.transcript:
+
+            return  # 已有转写时不覆盖，保证分析可重入
+
+        if self.status == ProjectStatus.CLIPPED and self.transcript:
+
+            return  # 已切片的项目保留既有转写
 
         self.transcript = transcript  # 绑定转写
 

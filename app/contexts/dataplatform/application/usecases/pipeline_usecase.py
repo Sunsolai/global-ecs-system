@@ -186,6 +186,8 @@ class PipelineUseCase:
 
                     quality=quality,  # 质量分
 
+                    parent_id=rec.id,  # 血缘指向 ODS 记录
+
                     created_at=now,  # 时间戳
 
                 )

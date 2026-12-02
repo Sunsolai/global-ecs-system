@@ -48,6 +48,10 @@ from app.infra.harness.reporter import EvalReporter  # 导入报告器
 
 from app.infra.harness.response_checks import check_response_expectations  # 导入响应断言
 
+from app.infra.harness.reward_store import RewardStore  # 导入奖励落盘
+
+from app.infra.harness.reflection import OfflineReflector  # 导入离线反思
+
 from app.infra.harness.schema import validate_cases  # 导入用例校验
 
 from app.infra.harness.suite_loader import load_suite_cases  # 导入套件加载
@@ -74,7 +78,7 @@ class EvalResult:
 
     checks: dict[str, bool] = field(default_factory=dict)  # 各项检查项结果
 
-    judge_score: float | None = None  # LLM 裁判分数
+    judge_score: float | None = None  # LLM 裁判分数（聚合 reward）
 
     judge_reason: str = ""  # 裁判理由
 
@@ -83,6 +87,16 @@ class EvalResult:
     answer_preview: str = ""  # 回答预览（截断）
 
     error: str = ""  # 错误信息（如有）
+
+    query: str = ""  # 原始 query（奖励回流）
+
+    reference_answer: str = ""  # 参考答案（golden / correctness）
+
+    grader_scores: dict[str, Any] = field(default_factory=dict)  # 多维分数
+
+    reward_score: float | None = None  # 加权奖励分
+
+    reward_breakdown: dict[str, float] = field(default_factory=dict)  # 奖励分项
 
 
 
@@ -250,6 +264,22 @@ class EvalRunner:
 
         self.baseline.save_run(report)  # 保存 run 快照
 
+        reward_path = RewardStore().write_from_report(report)
+        if reward_path is not None:
+            report["reward_path"] = str(reward_path)
+
+        reflection_path = await OfflineReflector(self.container.llm).reflect_failures(report)
+        if reflection_path is not None:
+            report["reflection_path"] = str(reflection_path)
+
+        reward_scores = [
+            float(r.reward_score)
+            for r in results
+            if r.reward_score is not None
+        ]
+        if reward_scores:
+            report["mean_reward_score"] = round(sum(reward_scores) / len(reward_scores), 2)
+
         return report
 
 
@@ -348,6 +378,8 @@ class EvalRunner:
 
 
 
+            expectations = case.get("expectations", {})
+
             grounding = self.grounding.check(  # grounding 检查
 
                 answer=result.answer,
@@ -362,7 +394,7 @@ class EvalRunner:
 
 
 
-            judge = await self.judge.score(  # LLM-as-Judge
+            judge = await self.judge.score(  # OpenJudge 风格多维评分
 
                 query=query,
 
@@ -370,9 +402,17 @@ class EvalRunner:
 
                 tool_trace=result.tool_trace,
 
-                rubric=str(case.get("expectations", {}).get("judge_rubric", "")),
+                rubric=str(expectations.get("judge_rubric", "")),
 
                 context="advisory",
+
+                expectations=expectations,
+
+                reference_response=str(
+                    expectations.get("reference_answer")
+                    or expectations.get("ground_truth")
+                    or ""
+                ),
 
             )
 
@@ -403,6 +443,20 @@ class EvalRunner:
                 grounding_reason=grounding.reason,
 
                 answer_preview=result.answer[:300],
+
+                query=query,
+
+                reference_answer=str(
+                    expectations.get("reference_answer")
+                    or expectations.get("ground_truth")
+                    or ""
+                ),
+
+                grader_scores=dict(judge.grader_scores or {}),
+
+                reward_score=judge.score,
+
+                reward_breakdown=dict(judge.reward_breakdown or {}),
 
             )
 
@@ -442,7 +496,20 @@ class EvalRunner:
 
             rubric_cfg = get_rubric_registry().resolve(ctx_name, expectations)
             rubric = rubric_cfg["rubric"]
-            enforce_judge = bool(expectations.get("judge_rubric")) or bool(expectations.get("enforce_judge"))
+            enforce_judge = (
+                bool(expectations.get("judge_rubric"))
+                or bool(expectations.get("enforce_judge"))
+                or bool(rubric_cfg.get("enforce_on_contract"))
+            )
+
+            grader_scores: dict[str, Any] = {}
+            reward_breakdown: dict[str, float] = {}
+            reward_score = None
+            reference_answer = str(
+                expectations.get("reference_answer")
+                or expectations.get("ground_truth")
+                or ""
+            )
 
             if enforce_judge and settings.eval_judge_enabled:
                 judge = await self.judge.score(
@@ -451,10 +518,15 @@ class EvalRunner:
                     tool_trace=outcome.tool_trace,
                     rubric=rubric,
                     context=ctx_name,
+                    expectations=expectations,
+                    reference_response=reference_answer,
                 )
                 checks["llm_judge"] = judge.passed
                 judge_score = judge.score
                 judge_reason = judge.reason
+                grader_scores = dict(judge.grader_scores or {})
+                reward_breakdown = dict(judge.reward_breakdown or {})
+                reward_score = judge.score
             else:
                 checks["llm_judge"] = True
                 judge_score = None
@@ -495,6 +567,16 @@ class EvalRunner:
                 grounding_reason=grounding.reason,
 
                 answer_preview=outcome.answer[:300],
+
+                query=str(query),
+
+                reference_answer=reference_answer,
+
+                grader_scores=grader_scores,
+
+                reward_score=reward_score,
+
+                reward_breakdown=reward_breakdown,
 
             )
 
@@ -609,6 +691,16 @@ class EvalRunner:
             "answer_preview": result.answer_preview,
 
             "error": result.error,
+
+            "query": result.query,
+
+            "reference_answer": result.reference_answer,
+
+            "grader_scores": result.grader_scores,
+
+            "reward_score": result.reward_score,
+
+            "reward_breakdown": result.reward_breakdown,
 
         }
 

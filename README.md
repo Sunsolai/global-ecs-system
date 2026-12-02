@@ -31,7 +31,7 @@ app/
 ├── composition.py          # 依赖注入容器
 └── cli.py                  # chat / serve / eval / migrate
 
-frontend/                   # React 控制台：Chat / Console / Eval / Orders / Cart / Login
+frontend/                   # React 控制台：交易、评测，以及数据中台/知识/素材/考核/视频/微调/SDD
 industries/                 # 行业配置包：travel_gear / apparel / medical / finance
 tests/                      # pytest 43 项（unit + integration + eval）
 docker/                     # Compose 开发与生产编排
@@ -82,6 +82,13 @@ npm run dev
 | 评测中心 | `/console/eval` | 触发 smoke/full/advisory/industry、趋势、用例明细、任务历史 |
 | 订单 | `/orders` | 订单中心 |
 | 购物车 | `/cart` | 加购/结账 |
+| 数据中台 | `/data` | 接入、清洗、血缘、导出、异步合成 |
+| 知识平台 | `/knowledge` | 登记、审核、向量化 |
+| 素材生成 | `/creative` | 文案、合规、历史 |
+| 员工考核 | `/assessment` | 模拟对话与能力报告 |
+| 视频切片 | `/video` | 转写、亮点、平台切片 |
+| 模型微调 | `/finetune` | 数据集与 LoRA 任务 |
+| SDD | `/sdd` | 规格驱动五阶段流水线 |
 
 ## Mock / Live 双模式
 
@@ -136,7 +143,7 @@ docker compose -f docker/docker-compose.yaml up --build
 | frontend | 80 | Nginx 静态资源 + `/api` / `/ws` 反代 |
 | app | 8000 | FastAPI 后端 |
 | redis | 6379 | 缓存 / 事件总线 |
-| worker | — | 异步 Worker |
+| worker | — | 消费 `platform_jobs`：数据管道、合成、向量化、视频、微调、SDD |
 
 ```bash
 # 生产 overlay（端口隔离 + 资源限制）
@@ -180,6 +187,10 @@ GitHub Actions：
 | `GLOBEX_EVAL_GATE_ENABLED` | `true` | Finetune 完成后 Harness 门禁 |
 | `GLOBEX_EVAL_GATE_SUITE` | `smoke` | 门禁使用的套件 |
 | `GLOBEX_EVAL_BULK_ENABLED` | `false` | 启用 `eval/bulk/*.jsonl` 导入 |
+| `GLOBEX_CONTEXT_STORE` | `sql` | 非商品咨询上下文仓储：`sql` 或 `json` |
+| `GLOBEX_DATAPLATFORM_SCORER` | `mock` | 数据质量分：`mock` 或 `rule` |
+| `GLOBEX_WORKER_MAX_ATTEMPTS` | `3` | 异步任务失败重试上限 |
+| `GLOBEX_WORKER_POLL_INTERVAL` | `1.0` | Worker 轮询间隔（秒） |
 
 ## 许可证
 

@@ -68,6 +68,8 @@ class KnowledgeAsset:
 
     vector_id: str | None = None  # 向量索引 ID
 
+    tenant_id: str = "default"  # 所属租户，缺省兼容旧数据
+
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 创建时间
 
     updated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 更新时间
@@ -111,6 +113,10 @@ class KnowledgeAsset:
     # 标记已向量化
 
     def mark_vectorized(self, vector_id: str) -> None:
+
+        if self.review_status == AssetReviewStatus.VECTORIZED and self.vector_id:
+
+            return  # 已向量化则保持幂等
 
         if self.review_status != AssetReviewStatus.APPROVED:
 

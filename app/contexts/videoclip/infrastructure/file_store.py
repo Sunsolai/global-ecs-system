@@ -78,6 +78,8 @@ def _project_to_dict(project: VideoProject) -> dict:
 
         "created_at": project.created_at,
 
+        "tenant_id": project.tenant_id,
+
     }
 
 
@@ -103,6 +105,8 @@ def _project_from_dict(data: dict) -> VideoProject:
         highlights=[Highlight(**h) for h in data.get("highlights", [])],
 
         created_at=data.get("created_at", ""),
+
+        tenant_id=data.get("tenant_id", "default"),
 
     )
 
@@ -170,7 +174,7 @@ class JsonProjectRepository:
 
 
 
-    async def get_by_id(self, project_id: str) -> VideoProject | None:
+    async def get_by_id(self, project_id: str, tenant_id: str | None = None) -> VideoProject | None:
 
         path = self._path(project_id)  # 目标文件
 
@@ -178,4 +182,26 @@ class JsonProjectRepository:
 
             return None  # 不存在
 
-        return _project_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+        project = _project_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+        if tenant_id is not None and project.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return project
+
+
+
+    async def list_projects(self, tenant_id: str) -> list[VideoProject]:
+
+        projects: list[VideoProject] = []  # 结果
+
+        for path in sorted(self._root.glob("*.json")):  # 遍历文件
+
+            project = _project_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+            if project.tenant_id == tenant_id:  # 仅本租户
+
+                projects.append(project)
+
+        return projects

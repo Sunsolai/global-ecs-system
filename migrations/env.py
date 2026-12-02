@@ -11,6 +11,14 @@ from app.infra.persistence.engine import is_sqlite, to_sync_url
 
 # 导入各限界上下文的 ORM 模型，使其注册到共享 MetaData 后才能被 autogenerate 感知
 import app.contexts.advisory.infrastructure.persistence.models  # noqa: F401
+import app.contexts.assessment.infrastructure.persistence.models  # noqa: F401
+import app.contexts.creative.infrastructure.persistence.models  # noqa: F401
+import app.contexts.dataplatform.infrastructure.persistence.models  # noqa: F401
+import app.contexts.finetune.infrastructure.persistence.models  # noqa: F401
+import app.contexts.knowledge.infrastructure.persistence.models  # noqa: F401
+import app.contexts.sdd.infrastructure.persistence.models  # noqa: F401
+import app.contexts.videoclip.infrastructure.persistence.models  # noqa: F401
+import app.infra.jobs.models  # noqa: F401
 
 config = context.config
 

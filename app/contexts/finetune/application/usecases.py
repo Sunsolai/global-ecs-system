@@ -46,9 +46,11 @@ class BuildDatasetUseCase:
 
 
 
-    async def execute(self, *, name: str, format: str, source_query: str) -> FinetuneDataset:
+    async def execute(self, *, name: str, format: str, source_query: str, tenant_id: str = "default") -> FinetuneDataset:
 
         dataset = await self._builder.build(name=name, format=format, source_query=source_query)  # 构建
+
+        dataset.tenant_id = tenant_id  # 写入调用方租户
 
         await self._repo.save_dataset(dataset)  # 持久化
 
@@ -104,9 +106,13 @@ class SubmitJobUseCase:
 
         lora_rank: int = 8,
 
+        tenant_id: str = "default",
+
+        defer: bool = False,
+
     ) -> FinetuneJob:
 
-        dataset = await self._dataset_repo.get_dataset(dataset_id)  # 加载数据集
+        dataset = await self._dataset_repo.get_dataset(dataset_id, tenant_id=tenant_id)  # 加载数据集
 
         if dataset is None:
 
@@ -122,13 +128,47 @@ class SubmitJobUseCase:
 
             lora_rank=lora_rank,
 
+            tenant_id=tenant_id,
+
         )
+
+        if defer:  # 异步路径只入队，训练交给 Worker
+
+            await self._job_repo.save_job(job)
+
+            return job
 
         job = await self._trainer.submit(job, dataset)  # 提交训练
 
         await self._job_repo.save_job(job)  # 持久化
 
         return job  # 返回实体
+
+
+
+    async def run_pending(self, job_id: str, tenant_id: str) -> FinetuneJob:
+
+        job = await self._job_repo.get_job(job_id, tenant_id=tenant_id)  # 加载任务
+
+        if job is None:
+
+            raise ValueError(f"任务不存在: {job_id}")
+
+        if job.status.value in ("completed", "blocked"):  # 已结束则不重复训练
+
+            return job
+
+        dataset = await self._dataset_repo.get_dataset(job.dataset_id, tenant_id=tenant_id)  # 加载数据集
+
+        if dataset is None:
+
+            raise ValueError(f"数据集不存在: {job.dataset_id}")
+
+        job = await self._trainer.submit(job, dataset)  # 提交训练
+
+        await self._job_repo.save_job(job)  # 持久化
+
+        return job
 
 
 
@@ -152,9 +192,9 @@ class GetJobUseCase:
 
 
 
-    async def execute(self, job_id: str) -> FinetuneJob:
+    async def execute(self, job_id: str, tenant_id: str | None = None) -> FinetuneJob:
 
-        job = await self._repo.get_job(job_id)  # 加载任务
+        job = await self._repo.get_job(job_id, tenant_id=tenant_id)  # 加载任务
 
         if job is None:
 

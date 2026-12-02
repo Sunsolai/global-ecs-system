@@ -34,6 +34,8 @@ class DataRecord:
 
     quality: QualityScore | None = None  # 可选质量评分
 
+    parent_id: str | None = None  # 血缘：DWD 指向来源 ODS 记录
+
     created_at: str = ""  # 创建时间 ISO 字符串
 
 
@@ -57,6 +59,8 @@ class DataRecord:
             "record_type": self.record_type,  # 类型
 
             "quality": self.quality.to_dict() if self.quality else None,  # 质量分
+
+            "parent_id": self.parent_id,  # 血缘父记录
 
             "created_at": self.created_at,  # 创建时间
 
@@ -89,6 +93,8 @@ class DataRecord:
             record_type=data.get("record_type", "generic"),  # 读取类型
 
             quality=quality,  # 设置质量分
+
+            parent_id=data.get("parent_id"),  # 读取血缘
 
             created_at=data.get("created_at", ""),  # 读取时间
 

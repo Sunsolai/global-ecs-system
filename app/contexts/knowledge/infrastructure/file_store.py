@@ -64,6 +64,8 @@ def _asset_from_dict(data: dict) -> KnowledgeAsset:
 
         vector_id=data.get("vector_id"),
 
+        tenant_id=data.get("tenant_id", "default"),
+
         created_at=data.get("created_at", ""),
 
         updated_at=data.get("updated_at", ""),
@@ -118,7 +120,7 @@ class JsonFileAssetRepository:
 
     # 按 ID 查询
 
-    async def get_by_id(self, asset_id: str) -> KnowledgeAsset | None:
+    async def get_by_id(self, asset_id: str, tenant_id: str | None = None) -> KnowledgeAsset | None:
 
         path = self._path_for(asset_id)  # 目标文件
 
@@ -126,9 +128,13 @@ class JsonFileAssetRepository:
 
             return None  # 不存在
 
-        data = json.loads(path.read_text(encoding="utf-8"))  # 读取 JSON
+        asset = _asset_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
 
-        return _asset_from_dict(data)  # 反序列化
+        if tenant_id is not None and asset.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return asset
 
 
 
@@ -136,7 +142,7 @@ class JsonFileAssetRepository:
 
     # 列出全部资产
 
-    async def list_all(self, modality: str | None = None) -> list[KnowledgeAsset]:
+    async def list_all(self, modality: str | None = None, tenant_id: str | None = None) -> list[KnowledgeAsset]:
 
         assets: list[KnowledgeAsset] = []  # 结果列表
 
@@ -145,6 +151,10 @@ class JsonFileAssetRepository:
             data = json.loads(path.read_text(encoding="utf-8"))  # 读取
 
             asset = _asset_from_dict(data)  # 反序列化
+
+            if tenant_id is not None and asset.tenant_id != tenant_id:  # 租户过滤
+
+                continue
 
             if modality is None or asset.modality.value == modality:
 

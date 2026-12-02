@@ -36,7 +36,7 @@ class KnowledgeAssetRepository(Protocol):
 
     # 按 ID 查询资产
 
-    async def get_by_id(self, asset_id: str) -> KnowledgeAsset | None: ...
+    async def get_by_id(self, asset_id: str, tenant_id: str | None = None) -> KnowledgeAsset | None: ...
 
 
 
@@ -44,4 +44,4 @@ class KnowledgeAssetRepository(Protocol):
 
     # 列出全部资产，可按模态过滤
 
-    async def list_all(self, modality: str | None = None) -> list[KnowledgeAsset]: ...
+    async def list_all(self, modality: str | None = None, tenant_id: str | None = None) -> list[KnowledgeAsset]: ...

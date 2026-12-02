@@ -16,7 +16,7 @@ VALID_CONTEXTS = frozenset(
 )
 
 VALID_SEVERITIES = frozenset({"blocker", "major", "minor"})
-VALID_SUITE_MODES = frozenset({"smoke", "full", "industry"})
+VALID_SUITE_MODES = frozenset({"smoke", "full", "industry", "golden"})
 
 
 class EvalCaseValidationError(ValueError):
@@ -77,12 +77,12 @@ def validate_cases(cases: list[dict[str, Any]], *, source: str = "") -> list[dic
 
 
 def filter_by_suite_mode(cases: list[dict[str, Any]], mode: str) -> list[dict[str, Any]]:
-    """按 smoke / full / industry 过滤用例集."""
+    """按 smoke / full / industry / golden 过滤用例集."""
     if mode not in VALID_SUITE_MODES:
         raise EvalCaseValidationError(f"未知 suite 模式: {mode}")
 
     if mode == "full":
-        return list(cases)
+        return [c for c in cases if "golden" not in c.get("tags", [])]
 
     if mode == "smoke":
         return [c for c in cases if "smoke" in c.get("tags", [])]
@@ -92,5 +92,8 @@ def filter_by_suite_mode(cases: list[dict[str, Any]], mode: str) -> list[dict[st
             c for c in cases
             if "industry" in c.get("tags", []) or "smoke" in c.get("tags", [])
         ]
+
+    if mode == "golden":
+        return [c for c in cases if "golden" in c.get("tags", [])]
 
     return list(cases)

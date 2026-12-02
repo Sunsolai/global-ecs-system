@@ -54,6 +54,7 @@ async def apply_finetune_eval_gate(container: Container, job: Any) -> Any:
         "harness_run_id": report.get("run_id"),
         "gate_passed": gate_passed,
         "suite_mode": suite_mode,
+        "mean_reward_score": report.get("mean_reward_score"),
     }
 
     if gate_passed:

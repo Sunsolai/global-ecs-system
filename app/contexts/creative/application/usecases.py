@@ -6,7 +6,7 @@
 
 from app.contexts.creative.domain.copy import ComplianceResult, GeneratedCopy  # 导入领域实体
 
-from app.contexts.creative.domain.ports import ComplianceCheckerPort, CopyGeneratorPort  # 导入端口
+from app.contexts.creative.domain.ports import ComplianceCheckerPort, CopyGeneratorPort, CopyRepository  # 导入端口
 
 
 
@@ -38,9 +38,11 @@ class GenerateCopyUseCase:
 
 
 
-    def __init__(self, generator: CopyGeneratorPort) -> None:
+    def __init__(self, generator: CopyGeneratorPort, repo: CopyRepository | None = None) -> None:
 
         self._generator = generator  # 注入生成器
+
+        self._repo = repo  # 可选文案仓储
 
 
 
@@ -62,9 +64,11 @@ class GenerateCopyUseCase:
 
         keywords: list[str] | None = None,
 
+        tenant_id: str = "default",
+
     ) -> GeneratedCopy:
 
-        return await self._generator.generate(  # 委托生成器
+        result = await self._generator.generate(  # 委托生成器
 
             product_name=product_name,
 
@@ -75,6 +79,20 @@ class GenerateCopyUseCase:
             keywords=keywords or [],
 
         )
+
+        result.tenant_id = tenant_id  # 写入租户
+
+        result.template = template  # 记录模板
+
+        result.brand_tone = brand_tone  # 记录调性
+
+        result.keywords = list(keywords or [])  # 记录关键词
+
+        if self._repo is not None:  # 有仓储时保存历史
+
+            await self._repo.save(result)
+
+        return result
 
 
 

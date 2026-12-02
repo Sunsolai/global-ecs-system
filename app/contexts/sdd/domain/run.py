@@ -96,6 +96,8 @@ class SddRun:
 
     spec_text: str  # 输入规格文本
 
+    tenant_id: str = "default"  # 所属租户
+
     status: RunStatus = RunStatus.PENDING  # 运行状态
 
     current_stage: PipelineStage | None = None  # 当前阶段

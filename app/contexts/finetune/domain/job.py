@@ -62,6 +62,8 @@ class FinetuneDataset:
 
     file_path: str  # 数据集文件路径
 
+    tenant_id: str = "default"  # 所属租户
+
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 创建时间
 
 
@@ -87,6 +89,8 @@ class FinetuneJob:
     metrics: dict = field(default_factory=dict)  # 训练指标
 
     ab_compare: dict | None = None  # A/B 对比结果
+
+    tenant_id: str = "default"  # 所属租户
 
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 创建时间
 

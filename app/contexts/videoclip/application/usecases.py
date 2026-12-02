@@ -52,7 +52,7 @@ class CreateProjectUseCase:
 
 
 
-    async def execute(self, *, title: str, source_uri: str) -> VideoProject:
+    async def execute(self, *, title: str, source_uri: str, tenant_id: str = "default", defer: bool = False) -> VideoProject:
 
         project = VideoProject(  # 构造项目
 
@@ -62,7 +62,15 @@ class CreateProjectUseCase:
 
             title=title,
 
+            tenant_id=tenant_id,
+
         )
+
+        if defer:  # 异步路径只落库，转写交给 Worker
+
+            await self._repo.save(project)
+
+            return project
 
         transcript, highlights = await self._analyzer.analyze(source_uri)  # 转写与亮点
 
@@ -71,6 +79,24 @@ class CreateProjectUseCase:
         await self._repo.save(project)  # 持久化
 
         return project  # 返回实体
+
+
+
+    async def analyze(self, project_id: str, tenant_id: str = "default") -> VideoProject:
+
+        project = await self._repo.get_by_id(project_id, tenant_id=tenant_id)  # 加载项目
+
+        if project is None:
+
+            raise ValueError(f"项目不存在: {project_id}")
+
+        transcript, highlights = await self._analyzer.analyze(project.source_uri)  # 转写与亮点
+
+        project.set_transcript_and_highlights(transcript, highlights)  # 已有转写时领域方法会短路
+
+        await self._repo.save(project)  # 持久化
+
+        return project
 
 
 
@@ -104,9 +130,9 @@ class GenerateClipUseCase:
 
 
 
-    async def execute(self, project_id: str, platform: str) -> dict:
+    async def execute(self, project_id: str, platform: str, tenant_id: str = "default") -> dict:
 
-        project = await self._repo.get_by_id(project_id)  # 加载项目
+        project = await self._repo.get_by_id(project_id, tenant_id=tenant_id)  # 加载项目
 
         if project is None:
 

@@ -6,6 +6,8 @@ import asyncio  # 导入异步工具
 
 import json  # 导入 JSON 序列化
 
+from datetime import datetime, timezone  # 导入时间，供规则评分计算时效
+
 from pathlib import Path  # 导入路径操作
 
 
@@ -264,6 +266,116 @@ class MockQualityScorer:
             timeliness=timeliness,  # 时效性
 
         )
+
+
+
+
+
+# 规则质量评分器：完整度、空值一致性、创建时间时效，结果可重复
+
+class RuleQualityScorer:
+
+    """确定性质量分，不依赖随机或外部服务."""
+
+
+
+    # 对记录计算三维度质量分
+
+    def score(self, record: DataRecord) -> QualityScore:
+
+        payload = record.payload if isinstance(record.payload, dict) else {}  # 仅字典参与字段统计
+
+        if not payload:  # 空载荷
+
+            completeness = 0.0  # 无字段则完整性为 0
+
+            consistency = 0.0  # 无字段则一致性为 0
+
+        else:
+
+            filled = 0  # 非空字段计数
+
+            for value in payload.values():  # 逐字段判断空值
+
+                if value is None:  # 空值不计
+
+                    continue
+
+                if isinstance(value, str) and not value.strip():  # 空白字符串不计
+
+                    continue
+
+                filled += 1  # 有效字段
+
+            completeness = round(100.0 * filled / len(payload), 2)  # 非空占比
+
+            keys_ok = all(isinstance(key, str) and key == key.strip() for key in payload)  # 键名无首尾空白
+
+            consistency = 100.0 if keys_ok else 40.0  # 键名规范则满分
+
+        timeliness = self._timeliness(record.created_at)  # 时效分
+
+        return QualityScore(
+
+            record_id=record.id,  # 关联记录
+
+            completeness=completeness,  # 完整性
+
+            consistency=consistency,  # 一致性
+
+            timeliness=timeliness,  # 时效性
+
+        )
+
+
+
+    # 有创建时间且在七日内为满分，更早为 40，无法解析为 0
+
+    @staticmethod
+
+    def _timeliness(created_at: str) -> float:
+
+        if not created_at:  # 缺少时间
+
+            return 0.0
+
+        try:
+
+            parsed = datetime.fromisoformat(created_at)  # 解析 ISO 时间
+
+        except ValueError:
+
+            return 0.0  # 非法时间
+
+        if parsed.tzinfo is None:  # 补齐时区
+
+            parsed = parsed.replace(tzinfo=timezone.utc)
+
+        age_seconds = (datetime.now(timezone.utc) - parsed).total_seconds()  # 距今秒数
+
+        if age_seconds <= 7 * 24 * 3600:  # 七日内
+
+            return 100.0
+
+        return 40.0
+
+
+
+
+
+# 按配置选择质量评分器
+
+def build_quality_scorer():
+
+    from app.config import settings  # 延迟导入避免循环依赖
+
+
+
+    if settings.dataplatform_scorer == "rule":  # 规则评分
+
+        return RuleQualityScorer()
+
+    return MockQualityScorer()  # 默认保持既有启发式分数
 
 
 

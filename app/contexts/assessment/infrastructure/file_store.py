@@ -56,6 +56,8 @@ def _session_to_dict(session: AssessmentSession) -> dict:
 
         "created_at": session.created_at,
 
+        "tenant_id": session.tenant_id,
+
     }
 
     if session.report:  # 含报告时追加
@@ -99,6 +101,8 @@ def _session_from_dict(data: dict) -> AssessmentSession:
         dialogue=[DialogueTurn(**t) for t in data.get("dialogue", [])],
 
         created_at=data.get("created_at", ""),
+
+        tenant_id=data.get("tenant_id", "default"),
 
     )
 
@@ -170,7 +174,7 @@ class JsonSessionRepository:
 
 
 
-    async def get_by_id(self, session_id: str) -> AssessmentSession | None:
+    async def get_by_id(self, session_id: str, tenant_id: str | None = None) -> AssessmentSession | None:
 
         path = self._path(session_id)  # 目标文件
 
@@ -178,7 +182,29 @@ class JsonSessionRepository:
 
             return None  # 不存在
 
-        return _session_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+        session = _session_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+        if tenant_id is not None and session.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return session
+
+
+
+    async def list_sessions(self, tenant_id: str) -> list[AssessmentSession]:
+
+        sessions: list[AssessmentSession] = []  # 结果
+
+        for path in sorted(self._root.glob("*.json")):  # 遍历文件
+
+            session = _session_from_dict(json.loads(path.read_text(encoding="utf-8")))  # 反序列化
+
+            if session.tenant_id == tenant_id:  # 仅本租户
+
+                sessions.append(session)
+
+        return sessions
 
 
 
