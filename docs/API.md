@@ -93,10 +93,15 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/dataplatform/ingest` | 数据接入 |
-| POST | `/dataplatform/clean` | 清洗管道 |
-| GET | `/dataplatform/datasets` | 数据集列表 |
-| POST | `/dataplatform/synthesize` | 合成对话/商品数据 |
+| POST | `/dataplatform/ingest` | 写入 ODS。身份来自 JWT 租户 |
+| POST | `/dataplatform/pipeline/run` | ODS→DWD→DWS。DWD 的 `parent_id` 指向 ODS。可选 `async_run` |
+| POST | `/dataplatform/synthesize` | 合成对话/商品样本。可选 `async_run` |
+| GET | `/dataplatform/sources` | 本租户数据源 |
+| GET | `/dataplatform/records?layer=ods` | 分层记录，含 `parent_id` |
+| GET | `/dataplatform/export/{layer}` | 下载该层 JSON |
+| GET | `/dataplatform/health` | `status` 与 `store`（sql 或 json） |
+
+`async_run=true` 时返回 `202`，正文含 `job_id`。默认 `false`，响应与原先同步契约一致。
 
 ---
 
@@ -104,10 +109,10 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/knowledge/assets` | 上传/注册知识资产 |
-| GET | `/knowledge/assets` | 资产列表 |
-| POST | `/knowledge/index` | 切分向量化入库 |
-| GET | `/knowledge/search` | 知识检索 |
+| POST | `/knowledge/assets` | 登记知识资产 |
+| GET | `/knowledge/assets` | 本租户资产列表 |
+| POST | `/knowledge/assets/{id}/approve` | 审核通过 |
+| POST | `/knowledge/assets/{id}/vectorize` | 向量化。查询参数 `async_run=true` 时返回 `202` |
 
 ---
 
@@ -115,7 +120,8 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/creative/generate` | 文案生成（含 A/B 变体），响应含 `mode` |
+| POST | `/creative/generate` | 文案生成（含 A/B 变体），响应含 `mode`，并写入历史 |
+| GET | `/creative/copies` | 本租户文案历史 |
 | POST | `/creative/compliance-check` | 品牌合规校验 |
 
 ---
@@ -125,6 +131,7 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/assessment/sessions` | 创建考核会话 |
+| GET | `/assessment/sessions` | 本租户会话列表 |
 | POST | `/assessment/sessions/{id}/simulate` | 模拟客户对话 |
 | GET | `/assessment/sessions/{id}/report` | 能力报告（含 `mode`） |
 
@@ -134,8 +141,12 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/videoclip/projects` | 创建项目（ASR + 亮点检测），响应含 `analysis_mode` |
-| POST | `/videoclip/projects/{id}/clip` | 生成平台适配切片，响应含 `ffmpeg_mode` |
+| POST | `/videoclip/projects` | 创建项目并分析。`async_run=true` 时只落库并入队，返回 `202` |
+| GET | `/videoclip/projects` | 本租户项目列表 |
+| GET | `/videoclip/projects/{id}` | 项目详情 |
+| POST | `/videoclip/projects/{id}/clip` | 生成平台适配切片。可选 `async_run` |
+
+同步创建响应仍含 `analysis_mode`、`transcript_segments`、`highlights`。同步切片响应仍含 `ffmpeg_mode`。
 
 ---
 
@@ -144,8 +155,11 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/finetune/datasets` | 构建 SFT/DPO 数据集 |
-| POST | `/finetune/jobs` | 启动 LoRA 微调任务 |
+| GET | `/finetune/datasets` | 本租户数据集 |
+| POST | `/finetune/jobs` | 启动 LoRA 微调任务。可选 `async_run` |
+| GET | `/finetune/jobs` | 本租户任务列表 |
 | GET | `/finetune/jobs/{id}` | 任务状态 |
+| POST | `/finetune/jobs/{id}/eval-gate` | 重跑 Harness 门禁 |
 
 ---
 
@@ -153,8 +167,21 @@ dev 模式下可直接调用，user_id 取 `GLOBEX_DEFAULT_USER_ID`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/sdd/runs` | 启动 Spec→Plan→Code→Test→Review 流水线 |
+| POST | `/sdd/runs` | 启动 Spec→Plan→Code→Test→Review。可选 `async_run` |
+| GET | `/sdd/runs` | 本租户运行列表 |
 | GET | `/sdd/runs/{id}` | 运行详情（含 stage_results） |
+
+同步响应仍含 `run_id`、`status`、`stages_completed`、`mode`。
+
+---
+
+## 10.1 平台任务
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/jobs/{job_id}` | 当前租户的异步任务。其他租户返回 404 |
+
+状态：`pending` → `running` → `completed` 或 `failed`。失败且未超过 `GLOBEX_WORKER_MAX_ATTEMPTS` 时回到 `pending`。
 
 ---
 

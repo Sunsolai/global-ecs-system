@@ -2,14 +2,27 @@ cases:
   - id: golden_advisory_backpack
     context: advisory
     tags: [golden]
+    severity: major
     query: "帮我找旅行背包"
     expectations:
       must_call_tool: product_search
       must_contain: ["背包"]
+      reference_answer: "根据您的需求，推荐几款旅行背包供选择。"
 
   - id: golden_advisory_preference
     context: advisory
     tags: [golden]
+    severity: major
     query: "记住我不喜欢塑料"
     expectations:
       must_call_tool: remember_preference
+      reference_answer: "已记录您不喜欢塑料材质的偏好。"
+
+  - id: golden_advisory_budget
+    context: advisory
+    tags: [golden]
+    severity: major
+    query: "300元以内抗造的旅行装备有哪些"
+    expectations:
+      must_call_tool: product_search
+      reference_answer: "已按预算筛选抗造旅行装备，并给出推荐理由。"

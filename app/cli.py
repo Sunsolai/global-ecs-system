@@ -182,7 +182,7 @@ def main() -> None:
 
     eval_p.add_argument("--advisory-only", action="store_true", help="仅跑 advisory 5 条用例")  # 兼容旧版
 
-    eval_p.add_argument("--suite", choices=["smoke", "full", "industry"], help="套件模式")
+    eval_p.add_argument("--suite", choices=["smoke", "full", "industry", "golden"], help="套件模式")
 
     sub.add_parser("migrate")  # migrate 子命令：仅执行数据库迁移
 

@@ -2,11 +2,13 @@
 
 
 
+import json  # 导入 JSON 序列化
+
+
+
 from app.contexts.dataplatform.domain.data_layer import DataLayer  # 导入数据分层枚举
 
 from app.contexts.dataplatform.domain.ports import DataRecordRepository  # 导入记录仓储端口
-
-from app.contexts.dataplatform.infrastructure.file_store import JsonFileStore  # 导入 JSON 存储（导出格式）
 
 from app.infra.context import RequestContext  # 导入请求上下文
 
@@ -18,13 +20,11 @@ from app.infra.context import RequestContext  # 导入请求上下文
 
 class ExportUseCase:
 
-    # 注入记录仓储与文件存储（导出序列化）
+    # 注入记录仓储
 
-    def __init__(self, records: DataRecordRepository, store: JsonFileStore) -> None:
+    def __init__(self, records: DataRecordRepository) -> None:
 
         self.records = records  # 记录仓储
-
-        self.store = store  # 文件存储
 
 
 
@@ -32,7 +32,21 @@ class ExportUseCase:
 
     async def export_json(self, ctx: RequestContext, layer: DataLayer) -> str:
 
-        return await self.store.export_layer_json(ctx.tenant_id, layer)  # 委托存储层序列化
+        records = await self.records.list_records(ctx.tenant_id, layer)  # 按租户与层加载
+
+        payload = {
+
+            "tenant_id": ctx.tenant_id,  # 租户
+
+            "layer": layer.value,  # 层名
+
+            "count": len(records),  # 条数
+
+            "records": [item.to_dict() for item in records],  # 记录列表
+
+        }
+
+        return json.dumps(payload, ensure_ascii=False, indent=2)  # 序列化下载正文
 
 
 

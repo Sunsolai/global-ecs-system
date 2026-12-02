@@ -32,7 +32,11 @@ class VideoProjectRepository(Protocol):
 
 
 
-    async def get_by_id(self, project_id: str) -> VideoProject | None: ...
+    async def get_by_id(self, project_id: str, tenant_id: str | None = None) -> VideoProject | None: ...
+
+
+
+    async def list_projects(self, tenant_id: str) -> list[VideoProject]: ...
 
 
 

@@ -14,7 +14,25 @@ from app.contexts.creative.domain.copy import ComplianceResult, GeneratedCopy  #
 
 
 
-# 文案生成端口：屏蔽 LLM 具体实现
+# 文案历史仓储端口
+
+@runtime_checkable
+
+class CopyRepository(Protocol):
+
+    """已生成文案的持久化端口."""
+
+
+
+    async def save(self, copy: GeneratedCopy) -> None: ...
+
+
+
+    async def get(self, request_id: str, tenant_id: str | None = None) -> GeneratedCopy | None: ...
+
+
+
+    async def list_copies(self, tenant_id: str) -> list[GeneratedCopy]: ...
 
 @runtime_checkable
 

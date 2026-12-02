@@ -94,6 +94,14 @@ class Settings(BaseSettings):
 
     db_auto_migrate: bool = True  # 启动时自动执行 Alembic 迁移；多副本部署应关闭并改由发布流程执行
 
+    context_store: str = "sql"  # 限界上下文仓储：sql | json
+
+    dataplatform_scorer: str = "mock"  # 数据质量评分：mock | rule
+
+    worker_max_attempts: int = 3  # 异步任务失败后重新入队的次数上限
+
+    worker_poll_interval: float = 1.0  # Worker 轮询间隔秒数
+
 
 
     # Redis 缓存（可选，无 Redis 时降级为内存缓存）
@@ -213,6 +221,16 @@ class Settings(BaseSettings):
     eval_bulk_enabled: bool = False  # 是否并入 eval/bulk/*.jsonl 批量用例
 
     eval_bulk_max_cases: int = 1000  # 批量用例上限
+
+    eval_reward_enabled: bool = True  # OpenJudge 风格多维奖励评分
+
+    eval_reward_write_jsonl: bool = False  # 是否落盘 data/eval_rewards/*.jsonl
+
+    eval_reward_dir: Path = Path("./data/eval_rewards")  # 奖励信号目录
+
+    eval_reflection_enabled: bool = True  # 失败用例离线反思
+
+    eval_reflection_dir: Path = Path("./data/eval_reflections")  # 反思 JSONL 目录
 
 
 

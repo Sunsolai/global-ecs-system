@@ -100,6 +100,7 @@ global_ecs_system/
 │   │   ├── llm/                   # LLM 客户端 + context_bridge
 │   │   ├── observability/         # 日志/指标/成本/Prometheus
 │   │   ├── persistence/           # Database + UoW + Alembic
+│   │   ├── jobs/                  # platform_jobs、Worker 消费
 │   │   ├── rag/                   # 通用 RAG 引擎
 │   │   ├── registry/              # Agent 注册表
 │   │   ├── security/              # JWT / RBAC / 审计
@@ -188,6 +189,16 @@ global_ecs_system/
 | **TradeAgent** | 购物车/下单/查单 | sub_agent_fork(trade) |
 
 `Orchestrator` 根据意图路由：direct / sub_agent_fork / parallel_fork / task_dispatch。
+
+---
+
+## 6.1 上下文仓储与 Worker
+
+商品咨询继续使用既有订单、购物车与会话表。其余上下文的聚合在迁移 `0003_context_stores` 中按 `(tenant_id, id)` 落库，由 `GLOBEX_CONTEXT_STORE=sql|json` 切换实现。容器 `ContextBundle` 是表现层与 Worker 的共同入口。
+
+长任务默认仍同步返回，以保持 Harness 契约。请求带 `async_run=true`（向量化为查询参数）时写入 `platform_jobs` 并返回 `202`。`app/worker.py` 按 `worker_offsets` 读取事件总线，并扫描仍为 `pending` 的任务。已完成任务再次投递不会重复执行。数据中台 DWD 记录的 `parent_id` 指向来源 ODS 记录。
+
+规格见 [docs/sdd/](sdd/)。
 
 ---
 

@@ -9,12 +9,14 @@
 | 能力 | 说明 |
 |------|------|
 | **多上下文契约测试** | advisory 走 Orchestrator；其余上下文走 ASGI 多步 API（`context_runner.py`） |
-| **Suite 模式** | `smoke`（14 条）/ `full`（23 条）/ `industry`（smoke + 行业扩展） |
+| **Suite 模式** | `smoke`（14 条）/ `full`（23 条）/ `industry`（smoke + 行业扩展）/ `golden`（校准集） |
 | **分层基线** | `data/eval_baselines/global/` + 各 context 独立 `baseline.json` |
 | **异步 EvalJob** | 长跑套件后台执行，HTTP 立即返回 `job_id` |
 | **前端评测中心** | `/console/eval` — 触发、趋势、明细、任务历史 |
 | **Finetune 门禁** | 微调完成后自动跑 Harness，`gate_passed=false` 时任务 `blocked` |
 | **Rubric / Grounding** | 分上下文 Judge 权重与 API 响应 grounding 检查 |
+| **多维奖励评分** | OpenJudge 思想内化：Grader → WeightedSum → `reward_score`（不替代契约门禁） |
+| **离线反思回流** | 失败用例生成 Reflexion 风格短反思，可并入微调数据集 |
 
 ---
 
@@ -121,24 +123,49 @@ POST /finetune/jobs
 
 ---
 
-## 5. 配置项
+## 5. OpenJudge 风格多维评分
+
+协议内化（不依赖 `py-openjudge`），映射如下：
+
+| OpenJudge 概念 | Globex 落点 |
+|----------------|-------------|
+| Grader | `app/infra/harness/graders/`（relevance / correctness / harmfulness / tool_selection） |
+| WeightedSumAggregator | `app/infra/harness/reward.py` |
+| GradingRunner | `grading_pipeline.py` + `EvalRunner` |
+| Reward for training | `data/eval_rewards/{run_id}.jsonl`（需 `GLOBEX_EVAL_REWARD_WRITE_JSONL=true`） |
+| （辅）Reflexion | `reflection.py` → `data/eval_reflections/` |
+
+`eval/rubrics/{context}.yaml` 通过 `dimensions` 声明权重。`judge_score` / `reward_score` 为聚合分（1–5）；**发布门禁仍只看契约 `pass_rate` / baseline / advisory 阈值**，`mean_reward_score` 仅写入 `ab_compare` 观测。
+
+```powershell
+python main.py eval --suite golden
+$env:GLOBEX_EVAL_REWARD_WRITE_JSONL="true"
+python main.py eval --suite smoke
+```
+
+## 6. 配置项
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `GLOBEX_EVAL_SUITE` | full | smoke / full / industry |
+| `GLOBEX_EVAL_SUITE` | full | smoke / full / industry / golden |
 | `GLOBEX_EVAL_PARALLELISM` | 1 | 契约用例并发度（advisory 仍串行） |
 | `GLOBEX_EVAL_JOB_ASYNC` | true | 长跑套件是否异步 Job |
 | `GLOBEX_EVAL_GATE_ENABLED` | true | 微调完成后是否跑门禁 |
 | `GLOBEX_EVAL_GATE_MIN_PASS_RATE` | 95.0 | 门禁最低通过率（%） |
 | `GLOBEX_EVAL_GATE_SUITE` | smoke | 门禁使用的套件 |
 | `GLOBEX_EVAL_BULK_ENABLED` | false | 是否加载 eval/bulk/*.jsonl |
+| `GLOBEX_EVAL_REWARD_ENABLED` | true | 是否启用多维奖励评分 |
+| `GLOBEX_EVAL_REWARD_WRITE_JSONL` | false | 是否落盘奖励 JSONL |
+| `GLOBEX_EVAL_REWARD_DIR` | ./data/eval_rewards | 奖励目录 |
+| `GLOBEX_EVAL_REFLECTION_ENABLED` | true | 失败用例离线反思 |
+| `GLOBEX_EVAL_REFLECTION_DIR` | ./data/eval_reflections | 反思目录 |
 | `GLOBEX_EVAL_BASELINE_DIR` | ./data/eval_baselines | 基线目录 |
 | `GLOBEX_EVAL_REPORT_DIR` | ./data/eval_reports | 报告目录 |
 | `GLOBEX_EVAL_JOB_DIR` | ./data/eval_jobs | EvalJob 目录 |
 
 ---
 
-## 6. 鉴权与审计
+## 7. 鉴权与审计
 
 - `dev` 模式：评测 API 降级放行
 - `strict` 模式：`POST /eval/run*` 需 `eval:run`；`POST /eval/baseline` 需 `eval:admin`
@@ -146,7 +173,7 @@ POST /finetune/jobs
 
 ---
 
-## 7. 存储布局
+## 8. 存储布局
 
 ```
 data/
@@ -157,6 +184,10 @@ data/
 │   ├── global/baseline.json
 │   ├── advisory/baseline.json
 │   └── .../
+├── eval_rewards/
+│   └── {run_id}.jsonl
+├── eval_reflections/
+│   └── {run_id}.jsonl
 ├── eval_jobs/
 │   └── {job_id}.json
 └── eval_baselines/runs/
@@ -165,18 +196,18 @@ data/
 
 ---
 
-## 8. 测试
+## 9. 测试
 
 ```powershell
-pytest tests/eval/ -v     # 17 项 eval 专项
-pytest -v                 # 全量 43 项
+pytest tests/eval/ -v     # eval 专项（含多维 Grader）
+pytest -v                 # 全量
 ```
 
 CI（`.github/workflows/ci.yml`）含 advisory smoke gate；nightly（`eval-nightly.yml`）跑 full 套件并上传报告 artifact。
 
 ---
 
-## 9. 模块索引
+## 10. 模块索引
 
 | 文件 | 职责 |
 |------|------|
@@ -188,12 +219,16 @@ CI（`.github/workflows/ci.yml`）含 advisory smoke gate；nightly（`eval-nigh
 | `baseline.py` | 分层基线与趋势对比 |
 | `job_store.py` / `job_runner.py` | 异步 EvalJob |
 | `eval_gate.py` | Finetune 发布门禁 |
-| `rubric_registry.py` | 分上下文 Rubric |
+| `rubric_registry.py` | 分上下文 Rubric / dimensions |
+| `graders/` | OpenJudge 风格多维 Grader |
+| `grading_pipeline.py` | 多维打分流水线 |
+| `reward.py` / `reward_store.py` | 加权奖励聚合与落盘 |
+| `reflection.py` | 失败用例离线反思 |
 | `grounding.py` | advisory + API grounding |
-| `judge.py` | LLM-as-Judge mock/live |
+| `judge.py` | 兼容旧接口，委托 pipeline |
 | `api.py` | REST 路由 |
 | `authz.py` | RBAC 依赖 |
 
 ---
 
-*文档更新时间：2026-09-08 | Globex v3.0*
+*文档更新时间：2026-12-01 | Globex v3.0*

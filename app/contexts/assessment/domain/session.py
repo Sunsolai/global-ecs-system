@@ -102,6 +102,8 @@ class AssessmentSession:
 
     report: CapabilityReport | None = None  # 能力报告
 
+    tenant_id: str = "default"  # 所属租户
+
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())  # 创建时间
 
 

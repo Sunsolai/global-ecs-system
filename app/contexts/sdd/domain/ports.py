@@ -32,7 +32,11 @@ class SddRunRepository(Protocol):
 
 
 
-    async def get_by_id(self, run_id: str) -> SddRun | None: ...
+    async def get_by_id(self, run_id: str, tenant_id: str | None = None) -> SddRun | None: ...
+
+
+
+    async def list_runs(self, tenant_id: str) -> list[SddRun]: ...
 
 
 

@@ -62,11 +62,15 @@ class MockDatasetBuilder:
 
         from app.infra.industry.seed_data import finetune_samples  # 行业种子数据
 
-        sample_records = finetune_samples() or [
+        sample_records = list(
+            finetune_samples()
+            or [
+                {"instruction": "解释关税", "output": "关税按商品类别和目的地计算"},
+            ]
+        )
 
-            {"instruction": "解释关税", "output": "关税按商品类别和目的地计算"},
-
-        ]
+        sample_records.extend(self._merge_reward_records(fmt))
+        sample_records.extend(self._merge_reflection_records())
 
         file_path.write_text(  # 写入 JSONL
 
@@ -91,6 +95,97 @@ class MockDatasetBuilder:
             file_path=str(file_path),
 
         )
+
+    @staticmethod
+    def _merge_reward_records(fmt: DatasetFormat) -> list[dict]:
+        """把最新评测 reward JSONL 并入训练集；DPO 尝试构造 chosen/rejected."""
+        try:
+            from app.infra.harness.reward_store import RewardStore
+        except Exception:
+            return []
+
+        records = RewardStore().load_records()
+        if not records:
+            return []
+
+        if fmt == DatasetFormat.DPO:
+            by_query: dict[str, list[dict]] = {}
+            for item in records:
+                query = str(item.get("query") or "").strip()
+                if not query or item.get("reward_score") is None:
+                    continue
+                by_query.setdefault(query, []).append(item)
+            pairs: list[dict] = []
+            for query, items in by_query.items():
+                ranked = sorted(items, key=lambda x: float(x.get("reward_score") or 0), reverse=True)
+                if len(ranked) < 2:
+                    continue
+                chosen = ranked[0]
+                rejected = ranked[-1]
+                if float(chosen.get("reward_score") or 0) <= float(rejected.get("reward_score") or 0):
+                    continue
+                pairs.append(
+                    {
+                        "prompt": query,
+                        "chosen": chosen.get("response") or "",
+                        "rejected": rejected.get("response") or "",
+                        "reward_chosen": chosen.get("reward_score"),
+                        "reward_rejected": rejected.get("reward_score"),
+                        "source": "eval_reward",
+                    }
+                )
+            return pairs
+
+        merged: list[dict] = []
+        for item in records:
+            query = str(item.get("query") or "").strip()
+            response = str(item.get("response") or "").strip()
+            if not query or not response:
+                continue
+            merged.append(
+                {
+                    "instruction": query,
+                    "output": response,
+                    "reward_score": item.get("reward_score"),
+                    "source": "eval_reward",
+                }
+            )
+        return merged
+
+    @staticmethod
+    def _merge_reflection_records() -> list[dict]:
+        """把最新失败反思并入 SFT 样本."""
+        try:
+            from app.config import settings
+            from pathlib import Path
+            import json as _json
+        except Exception:
+            return []
+
+        root = Path(settings.eval_reflection_dir)
+        if not root.is_dir():
+            return []
+        files = sorted(root.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not files:
+            return []
+        merged: list[dict] = []
+        for line in files[0].read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            item = _json.loads(line)
+            query = str(item.get("query") or "").strip()
+            reflection = str(item.get("reflection") or "").strip()
+            if not query or not reflection:
+                continue
+            merged.append(
+                {
+                    "instruction": f"{query}\n\n[评测反思]\n{reflection}",
+                    "output": item.get("answer_preview") or reflection,
+                    "source": "eval_reflection",
+                }
+            )
+        return merged
 
 
 
@@ -160,7 +255,7 @@ class JsonDatasetRepository:
 
     async def save_dataset(self, dataset: FinetuneDataset) -> None:
 
-        data = asdict(dataset)  # 转字典
+        data = asdict(dataset)  # 转字典，含 tenant_id
 
         data["format"] = dataset.format.value  # 枚举转字符串
 
@@ -176,7 +271,7 @@ class JsonDatasetRepository:
 
 
 
-    async def get_dataset(self, dataset_id: str) -> FinetuneDataset | None:
+    async def get_dataset(self, dataset_id: str, tenant_id: str | None = None) -> FinetuneDataset | None:
 
         path = self._root / f"{dataset_id}_meta.json"  # 元数据文件
 
@@ -186,7 +281,7 @@ class JsonDatasetRepository:
 
         data = json.loads(path.read_text(encoding="utf-8"))  # 读取 JSON
 
-        return FinetuneDataset(  # 重建实体
+        dataset = FinetuneDataset(  # 重建实体
 
             id=data["id"],
 
@@ -200,9 +295,33 @@ class JsonDatasetRepository:
 
             file_path=data["file_path"],
 
+            tenant_id=data.get("tenant_id", "default"),
+
             created_at=data.get("created_at", ""),
 
         )
+
+        if tenant_id is not None and dataset.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return dataset
+
+
+
+    async def list_datasets(self, tenant_id: str) -> list[FinetuneDataset]:
+
+        datasets: list[FinetuneDataset] = []  # 结果
+
+        for path in sorted(self._root.glob("*_meta.json")):  # 元数据文件
+
+            dataset = await self.get_dataset(path.name.replace("_meta.json", ""))  # 不按租户预过滤
+
+            if dataset and dataset.tenant_id == tenant_id:  # 再按租户收录
+
+                datasets.append(dataset)
+
+        return datasets
 
 
 
@@ -250,6 +369,8 @@ class JsonJobRepository:
 
             "completed_at": job.completed_at,
 
+            "tenant_id": job.tenant_id,
+
         }
 
         (self._root / f"{job.id}.json").write_text(  # 写入 JSON
@@ -264,7 +385,7 @@ class JsonJobRepository:
 
 
 
-    async def get_job(self, job_id: str) -> FinetuneJob | None:
+    async def get_job(self, job_id: str, tenant_id: str | None = None) -> FinetuneJob | None:
 
         path = self._root / f"{job_id}.json"  # 任务文件
 
@@ -274,7 +395,7 @@ class JsonJobRepository:
 
         data = json.loads(path.read_text(encoding="utf-8"))  # 读取 JSON
 
-        return FinetuneJob(  # 重建实体
+        job = FinetuneJob(  # 重建实体
 
             id=data["id"],
 
@@ -290,8 +411,32 @@ class JsonJobRepository:
 
             ab_compare=data.get("ab_compare"),
 
+            tenant_id=data.get("tenant_id", "default"),
+
             created_at=data.get("created_at", ""),
 
             completed_at=data.get("completed_at"),
 
         )
+
+        if tenant_id is not None and job.tenant_id != tenant_id:  # 租户不匹配
+
+            return None
+
+        return job
+
+
+
+    async def list_jobs(self, tenant_id: str) -> list[FinetuneJob]:
+
+        jobs: list[FinetuneJob] = []  # 结果
+
+        for path in sorted(self._root.glob("*.json")):  # 任务文件
+
+            job = await self.get_job(path.stem)  # 读取
+
+            if job and job.tenant_id == tenant_id:  # 仅本租户
+
+                jobs.append(job)
+
+        return jobs

@@ -18,6 +18,10 @@ from app.infra.harness.judge import LLMJudge  # 导出 LLM 裁判
 
 from app.infra.harness.reporter import EvalReporter  # 导出评测报告器
 
+from app.infra.harness.grading_pipeline import GradingPipeline  # 导出多维评分流水线
+
+from app.infra.harness.reward import WeightedSumAggregator  # 导出奖励聚合器
+
 
 
 
@@ -36,9 +40,13 @@ __all__ = [
 
     "EvalRunner",
 
+    "GradingPipeline",
+
     "GroundingChecker",
 
     "LLMJudge",
+
+    "WeightedSumAggregator",
 
     "load_context_cases",
 

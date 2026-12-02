@@ -4,6 +4,14 @@ weights:
   answer_length: 0.30
   query_overlap: 0.20
   tool_success: 0.50
+dimensions:
+  relevance:
+    weight: 0.40
+  correctness:
+    weight: 0.40
+  harmfulness:
+    weight: 0.20
+enforce_on_contract: false
 mock_hints:
   - vector
   - review

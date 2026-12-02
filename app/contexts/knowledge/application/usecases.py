@@ -52,6 +52,8 @@ class CreateAssetUseCase:
 
         metadata: dict | None = None,
 
+        tenant_id: str = "default",
+
     ) -> KnowledgeAsset:
 
         asset = KnowledgeAsset(  # 构造新资产
@@ -67,6 +69,8 @@ class CreateAssetUseCase:
             metadata=metadata or {},
 
             review_status=AssetReviewStatus.PENDING,  # 新建默认待审核
+
+            tenant_id=tenant_id,
 
         )
 
@@ -98,9 +102,9 @@ class ListAssetsUseCase:
 
     # 执行列表查询
 
-    async def execute(self, modality: str | None = None) -> list[KnowledgeAsset]:
+    async def execute(self, modality: str | None = None, tenant_id: str = "default") -> list[KnowledgeAsset]:
 
-        return await self._repo.list_all(modality=modality)  # 委托仓储
+        return await self._repo.list_all(modality=modality, tenant_id=tenant_id)  # 委托仓储
 
 
 
@@ -126,9 +130,9 @@ class ApproveAssetUseCase:
 
     # 执行审核通过
 
-    async def execute(self, asset_id: str) -> KnowledgeAsset:
+    async def execute(self, asset_id: str, tenant_id: str = "default") -> KnowledgeAsset:
 
-        asset = await self._repo.get_by_id(asset_id)  # 加载资产
+        asset = await self._repo.get_by_id(asset_id, tenant_id=tenant_id)  # 加载资产
 
         if asset is None:
 
@@ -164,13 +168,17 @@ class VectorizeAssetUseCase:
 
     # 执行模拟向量化
 
-    async def execute(self, asset_id: str) -> KnowledgeAsset:
+    async def execute(self, asset_id: str, tenant_id: str = "default") -> KnowledgeAsset:
 
-        asset = await self._repo.get_by_id(asset_id)  # 加载资产
+        asset = await self._repo.get_by_id(asset_id, tenant_id=tenant_id)  # 加载资产
 
         if asset is None:
 
             raise ValueError(f"资产不存在: {asset_id}")
+
+        if asset.review_status.value == "vectorized":  # 已向量化则直接返回
+
+            return asset
 
         vector_id = f"vec_{asset_id[:8]}_{int(datetime.now(timezone.utc).timestamp())}"  # 模拟向量 ID
 

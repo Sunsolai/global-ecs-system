@@ -16,6 +16,13 @@ export function AppShell() {
     { to: '/console/eval', label: t('nav.eval') },
     { to: '/orders', label: t('nav.orders') },
     { to: '/cart', label: t('nav.cart') },
+    { to: '/data', label: t('nav.data') },
+    { to: '/knowledge', label: t('nav.knowledge') },
+    { to: '/creative', label: t('nav.creative') },
+    { to: '/assessment', label: t('nav.assessment') },
+    { to: '/video', label: t('nav.video') },
+    { to: '/finetune', label: t('nav.finetune') },
+    { to: '/sdd', label: t('nav.sdd') },
   ]
 
   return (
@@ -23,7 +30,7 @@ export function AppShell() {
       <aside className="platform-nav">
         <div className="platform-nav__brand">
           <span className="platform-nav__logo">{ui.brand_name}</span>
-          <span className="platform-nav__badge">v2.0</span>
+          <span className="platform-nav__badge">v3.0</span>
         </div>
         <nav className="platform-nav__links">
           {nav.map((item) => (
